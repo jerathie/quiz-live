@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unterrichtstools</title>
+<link rel="icon" href="/icon-192.png">
+<style>
+:root{--ink:#1d1b34;--mut:#6b6886;--bg:#f6f5fb;--card:#fff;--line:#e7e5f1;--brand:#5B4BDB}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+.wrap{max-width:1080px;margin:0 auto;padding:40px 22px 60px}
+header h1{font-size:clamp(30px,4vw,44px);margin:0 0 6px;letter-spacing:-.02em}
+header p{margin:0;color:var(--mut);max-width:62ch;font-size:17px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 18px}
+.filters button{font:inherit;font-size:14px;font-weight:600;border:0;border-radius:999px;padding:7px 15px;background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 1px 3px #0001}
+.filters button.on{background:var(--ink);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.tool{background:var(--card);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 2px 10px #1d1b3410;transition:transform .2s,box-shadow .2s}
+.tool:hover{transform:translateY(-3px);box-shadow:0 10px 30px #1d1b341c}
+.top{background:var(--c);color:#fff;padding:22px 22px 18px;position:relative}
+.top .ic{font-size:34px;line-height:1}
+.top h2{margin:10px 0 2px;font-size:22px}
+.top .sub{opacity:.9;font-size:14px}
+.body{padding:16px 22px 20px;display:flex;flex-direction:column;gap:10px;flex:1}
+.body p{margin:0}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:12px;font-weight:600;background:#f0eff6;color:var(--mut);border-radius:999px;padding:3px 10px}
+.note{font-size:13px;color:var(--mut)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:6px}
+.acts a{text-decoration:none;font-weight:700;font-size:15px;border-radius:12px;padding:10px 16px;background:#f0eff6;color:var(--ink)}
+.acts a.pri{background:var(--c);color:#fff}
+.soon{font-size:14px;color:var(--mut);font-style:italic}
+.box{background:#fff;border-radius:22px;padding:22px 24px;margin-top:30px;box-shadow:0 2px 10px #1d1b3410}
+.box h3{margin:0 0 8px}
+.box ul{margin:6px 0 0;padding-left:20px}.box li{margin:4px 0}
+h2.sec{font-size:24px;margin:34px 0 12px}.secp{margin:-6px 0 16px;color:var(--mut);max-width:70ch}
+footer{margin-top:30px;color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <h1>Unterrichtstools</h1>
+ <p>Kleine Werkzeuge für den Unterricht – im Browser, ohne Installation und ohne Konto. Zum Ausprobieren, Weiterverwenden und Weitersagen.</p>
+</header>
+<div class="filters" id="filters"></div>
+<h2 class="sec">Werkzeuge</h2>
+<div class="grid" id="grid"></div>
+<h2 class="sec">Lernspiele</h2>
+<p class="secp">Story-Spiele mit Entscheidungen, Aufgaben und Sternen – zum Spielen allein oder zu zweit am eigenen Gerät. Der Fortschritt bleibt auf dem Gerät gespeichert.</p>
+<div class="grid" id="games"></div>
+
+<div class="box">
+ <h3>Gut zu wissen</h3>
+ <ul>
+  <li><b>Am Beamer:</b> Tools für die Lehrkraft laufen am besten in Chrome oder Edge auf dem eigenen Laptop.</li>
+  <li><b>Schüler*innen</b> brauchen nur ein Handy oder Tablet mit Browser – keine App, kein Konto.</li>
+  <li><b>Datenschutz:</b> Quizze, Ergebnisse und Einstellungen bleiben im Browser des Geräts. Schüler*innen sollten nur Vornamen oder Spitznamen eingeben.</li>
+  <li><b>Fragen, Ideen, Fehler?</b> Einfach bei <span id="owner"></span> melden.</li>
+ </ul>
+</div>
+<footer>Stand: <span id="stand"></span></footer>
+</div>
+
+<script>
+/* ===== Hier die Tools pflegen =====
+   url leer lassen = "Link folgt" */
+const OWNER = 'Jérôme Thierry';
+const STAND = 'Dezember 2026';
+const TOOLS = [
+ { name:'Quiz Live', icon:'🎯', color:'#5B4BDB', sub:'Live-Quiz wie Kahoot – mit mehr Möglichkeiten',
+   text:'Schüler*innen antworten mit dem Handy, einzeln oder in Teams. Multiple Choice, Lückentexte, Fehlersuche, Skizzen, Vokabel-Rennen, Buzzer-Runde … Ergebnisse als Excel-Tabelle mit Prozent und Note.',
+   tags:['Lehrkraft am Beamer','Schüler*innen-Handys','alle Fächer'], cat:'Quiz',
+   links:[{label:'Öffnen',url:'/host',pri:true},{label:'Für Schüler*innen',url:'/'}],
+   note:'Beim ersten Öffnen erscheint eine Kurzanleitung. Zum Starten eines Spiels braucht man den Kollegiums-Code.' },
+ { name:'Quiz Board', icon:'🧩', color:'#F25F5C', sub:'Jeopardy-Quiz für die ganze Klasse',
+   text:'Kategorien und Punktwerte an der Tafel, Teams wählen abwechselnd Fragen. Ideal zur Wiederholung am Halbjahresende. Läuft komplett offline.',
+   tags:['Lehrkraft am Beamer','ohne Internet','alle Fächer'], cat:'Quiz',
+   links:[{label:'Öffnen',url:'quiz-board.html',pri:true},{label:'Herunterladen',url:'quiz-board.html',download:true}],
+   note:'' },
+ { name:'Grammar Gym', icon:'💪', color:'#16B67F', sub:'Grammatik üben – Englisch, Klasse 7 bis Q1',
+   text:'Kurze Übungsrunden zu Zeitformen, if-Sätzen, Passiv und mehr, mit sofortigem Feedback. Für Übungsphasen im Unterricht oder zu Hause.',
+   tags:['Schüler*innen-Geräte','Englisch','Selbstlernen'], cat:'Üben',
+   links:[{label:'Öffnen',url:'https://grammar-gym.jerathie.workers.dev/',pri:true}],
+   note:'' },
+ { name:'Class Pulse', icon:'📌', color:'#F5A524', sub:'Pinnwand, Umfragen und anonyme Evaluation',
+   text:'Argumente sammeln, Ideen clustern, Peer-Feedback oder eine anonyme Halbjahres-Evaluation – live am Beamer, die Klasse schreibt mit dem Handy.',
+   tags:['Lehrkraft am Beamer','Schüler*innen-Handys','alle Fächer'], cat:'Feedback',
+   links:[{label:'Öffnen',url:'',pri:true}],
+   note:'' },
+];
+/* Lernspiele: Story-Spiele mit Entscheidungen, Aufgaben und Sternen (laufen im Browser, Fortschritt wird auf dem Gerät gespeichert) */
+const GAMES = [
+ { name:'The Empty Shelf', icon:'📚', color:'#8C5A3C', sub:'Englisch · Oberstufe (Q1)',
+   text:'An einer US-Highschool sind über das Wochenende 40 Bücher aus der Bibliothek verschwunden – in drei Wochen stimmt die Schulbehörde ab. Zu zweit treffen die Schüler*innen Entscheidungen, gewinnen Unterstützer und lösen Aufgaben; am Ende steht ein kurzer Kommentar als Schreibaufgabe.',
+   tags:['Schüler*innen-Geräte','Englisch','Q1','Story-Spiel'], links:[{label:'Spielen',url:'empty-shelf/',pri:true}], note:'' },
+ { name:'The Stars in the Sky', icon:'⭐', color:'#2E7FA8', sub:'Englisch · Klasse 9',
+   text:'Ein Spiel in fünf Kapiteln zur Graphic Novel „When Stars Are Scattered“: mit Omar von Dadaab in ein neues Leben. Mit Karten, Fotos, Dialogen und Aufgaben zum Text; Spielstand lässt sich speichern.',
+   tags:['Schüler*innen-Geräte','Englisch','Klasse 9','Story-Spiel'], links:[{label:'Spielen',url:'stars-in-the-sky/',pri:true}], note:'' },
+ { name:'Logged Out – A Day in Sydney', icon:'📱', color:'#16A3A3', sub:'Englisch · Klasse 10 · Social Media',
+   text:'Austauschjahr in Sydney – ein Jahr, nachdem Australien Social Media für unter 16-Jährige verboten hat. Zu zweit durch einen Tag: Entscheidungen treffen, Gespräche führen, Karten sammeln, Aufgaben lösen.',
+   tags:['Schüler*innen-Geräte','Englisch','Klasse 10','Story-Spiel'], links:[{label:'Spielen',url:'logged-out/',pri:true}], note:'' },
+ { name:'Return to Sender', icon:'✉️', color:'#B23A48', sub:'Englisch · Oberstufe (Q2) · Empire',
+   text:'„A case in postcards“: eine Spurensuche zwischen London und Kingston rund um ein Objekt aus der Kolonialzeit – zum Kursthema Empire und Postkolonialismus.',
+   tags:['Schüler*innen-Geräte','Englisch','Q2','Prototyp'], links:[{label:'Spielen',url:'return-to-sender/',pri:true}], note:'Prototyp – noch in Arbeit.' },
+];
+/* ================================== */
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+document.getElementById('owner').textContent=OWNER;document.getElementById('stand').textContent=STAND;
+const cats=['Alle',...new Set(TOOLS.map(t=>t.cat))];let cur='Alle';
+function draw(){
+ document.getElementById('filters').innerHTML=cats.length>2?cats.map(c=>`<button class="${c===cur?'on':''}" data-c="${esc(c)}">${esc(c)}</button>`).join(''):'';
+ document.getElementById('grid').innerHTML=TOOLS.filter(t=>cur==='Alle'||t.cat===cur).map(card).join('');
+ document.getElementById('games').innerHTML=GAMES.map(card).join('');
+}
+function card(t){{
+  const links=(t.links||[]).filter(l=>l.url);
+  return`<article class="tool" style="--c:${t.color}"><div class="top"><div class="ic">${t.icon}</div><h2>${esc(t.name)}</h2><div class="sub">${esc(t.sub)}</div></div>
+  <div class="body"><p>${esc(t.text)}</p><div class="tags">${t.tags.map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>${t.note?`<p class="note">${esc(t.note)}</p>`:''}
+  <div class="acts">${links.length?links.map(l=>`<a href="${esc(l.url)}" class="${l.pri?'pri':''}" ${l.download?'download':''} ${/^https?:/.test(l.url)?'target="_blank" rel="noopener"':''}>${esc(l.label)}</a>`).join(''):'<span class="soon">Link folgt</span>'}</div></div></article>`}}
+document.getElementById('filters').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=b.dataset.c;draw()}});
+draw();
+</script>
+</body>
+</html>

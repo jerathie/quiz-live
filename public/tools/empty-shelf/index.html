@@ -1,0 +1,1485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Empty Shelf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one full-screen stage like a graphic-novel panel; paper text box at the bottom, ink HUD on top. */
+:root{
+  color-scheme: light;
+  --ink:#16212e;        /* outlines, HUD, text */
+  --paper:#f6efe0;      /* text boxes */
+  --paper-2:#eadfc8;    /* quieter paper */
+  --amber:#e3a336;      /* supporters, stars, sunlight */
+  --coral:#d9573f;      /* attention, the REMOVED stamp */
+  --teal:#2c7f86;       /* trust, correct answers */
+  --muted:#5d6672;
+  --display:"Alfa Slab One","Rockwell","Georgia",serif;
+  --body:"Atkinson Hyperlegible","Verdana","Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--ink);font-family:var(--body);font-size:19px;line-height:1.45;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,.g:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+#app{height:100%;display:flex;flex-direction:column;max-width:1400px;margin:0 auto;background:var(--ink)}
+
+/* HUD */
+#hud{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:8px 16px;background:var(--ink);color:var(--paper);font-size:15px}
+#hud[hidden]{display:none}
+.meter{display:flex;align-items:center;gap:8px}
+.meter b{font-weight:700;letter-spacing:.02em}
+.pips{display:flex;gap:3px}
+.pip{width:13px;height:13px;border-radius:3px;border:2px solid currentColor;opacity:.35}
+.pip.on{opacity:1;background:currentColor}
+.m-sup{color:var(--amber)} .m-att{color:#f08a73} .m-tru{color:#6fc3c9}
+.hud-right{margin-left:auto;display:flex;gap:16px;align-items:center}
+.day,.stars{font-variant-numeric:tabular-nums}
+.stars{color:var(--amber);font-weight:700}
+.hud-btn{background:none;border:2px solid var(--paper);color:var(--paper);border-radius:6px;padding:3px 10px;font-size:14px}
+
+/* Stage */
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;background:#2a2118 center/cover no-repeat}
+#stage.bg-kitchen{background:linear-gradient(160deg,#7a5a3a 0%,#b98a52 45%,#e8c98f 100%)}
+#stage.bg-kitchen::before{content:"";position:absolute;inset:0;background:
+  linear-gradient(#0000 62%,#3b2a1c 62% 64%,#5a4029 64%),
+  repeating-linear-gradient(90deg,#fff2 0 2px,#0000 2px 120px)}
+#shade{position:absolute;inset:0;background:linear-gradient(#0000 35%,#0b121bcc 100%);pointer-events:none}
+#sprite{position:absolute;bottom:0;height:88%;max-width:60%;object-fit:contain;object-position:bottom;filter:drop-shadow(0 6px 14px #0007);transition:opacity .17s ease}
+#sprite.left{left:3%} #sprite.right{right:3%}
+#sprite[hidden]{display:none}
+
+/* Dialogue box */
+#box{position:absolute;left:0;right:0;bottom:0;padding:20px 16px 16px;display:flex;flex-direction:column;gap:10px;max-height:78%;overflow:auto}
+#box[hidden]{display:none}
+.speech{background:var(--paper);border:3px solid var(--ink);border-radius:10px;padding:16px 20px 14px;box-shadow:5px 5px 0 var(--ink);position:relative}
+.speech p{margin:0;max-width:65ch}
+.speech p+p{margin-top:.6em}
+.who{position:absolute;top:-17px;left:16px;background:var(--ink);color:var(--paper);font-family:var(--display);font-size:15px;letter-spacing:.04em;padding:3px 12px;border-radius:5px}
+.speech.narr{background:var(--ink);color:var(--paper);border-color:var(--paper)}
+.speech.narr p{font-style:italic}
+.speech.text-msg{background:#dff0e4;border-radius:22px 22px 22px 4px}
+.choices{display:flex;flex-direction:column;gap:8px}
+.choice,.next{background:var(--paper);border:3px solid var(--ink);border-radius:10px;padding:12px 16px;text-align:left;box-shadow:4px 4px 0 var(--ink);min-height:50px}
+.choice:active,.next:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
+.choice::before{content:"\25B8  ";color:var(--coral);font-weight:700}
+.next{align-self:flex-end;background:var(--amber);font-weight:700;padding:10px 22px}
+.hint{color:var(--paper);font-size:15px;text-shadow:0 1px 3px #000;margin:0}
+
+/* Panels (charts, books, quiz, list) */
+#panel{position:absolute;inset:0;background:#0b121bd9;display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px;overflow:auto}
+.over{color:var(--paper);font-style:italic;margin:auto 0 0;max-width:780px;width:100%}
+.over+.sheet{margin:0 0 auto}
+#panel[hidden]{display:none}
+.sheet{background:var(--paper);border:3px solid var(--ink);border-radius:10px;box-shadow:6px 6px 0 #000;padding:22px 24px;width:100%;max-width:780px;margin:auto 0;flex:none;display:flex;flex-direction:column;gap:14px}
+.sheet h2{font-family:var(--display);font-weight:400;font-size:26px;line-height:1.15;margin:0;text-wrap:balance}
+.sheet h3{font-size:19px;margin:0}
+.sheet p{margin:0;max-width:65ch}
+.eyebrow{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.src{font-size:14px;color:var(--muted)}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{background:#fff;border:2px solid var(--ink);border-radius:8px;padding:11px 14px;text-align:left;min-height:48px}
+.opt[disabled]{cursor:default;opacity:.75}
+.opt.right{background:#d6efe9;border-color:var(--teal);opacity:1;font-weight:700}
+.opt.wrong{background:#f8ddd6;border-color:var(--coral);opacity:1}
+.fb{border-left:5px solid var(--teal);background:#fff;padding:10px 14px;border-radius:0 8px 8px 0}
+.fb.no{border-color:var(--coral)}
+.fb b{display:block}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.btn{background:var(--amber);border:3px solid var(--ink);border-radius:10px;padding:10px 22px;font-weight:700;box-shadow:4px 4px 0 var(--ink)}
+.btn.ghost{background:var(--paper)}
+.btn[disabled]{opacity:.45;cursor:default}
+.notice{background:#fff;border:2px solid var(--ink);padding:22px;text-align:center;transform:rotate(-1.2deg);box-shadow:3px 4px 0 #0003}
+.stamp{display:inline-block;font-family:var(--display);color:var(--coral);border:4px solid var(--coral);padding:4px 14px;font-size:24px;letter-spacing:.06em;transform:rotate(-4deg);margin-bottom:10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.card{background:#fff;border:2px solid var(--ink);border-radius:8px;padding:12px 14px;text-align:left;display:flex;flex-direction:column;gap:4px;min-height:92px}
+.card b{font-size:18px}
+.card span{font-size:15px;color:var(--muted)}
+.card[disabled]{opacity:.5;cursor:default}
+.card.done{background:var(--paper-2)}
+.book{border-left:10px solid var(--teal)}
+.book:nth-child(2n){border-left-color:var(--coral)} .book:nth-child(3n){border-left-color:var(--amber)}
+.list{columns:2;column-gap:28px;margin:0;padding:0;list-style:none;font-size:16px}
+.list li{break-inside:avoid;padding:2px 0;border-bottom:1px dotted #0003}
+.list li.dim{color:#0005}
+.factcard{background:#fff;border:2px dashed var(--ink);border-radius:8px;padding:10px 14px}
+.factcard.acc{border-color:var(--teal)} .factcard.exa{border-color:var(--coral)}
+.tag{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:1px 8px;border-radius:4px;background:var(--teal);color:#fff;margin-right:6px}
+.tag.exa{background:var(--coral)}
+svg text{font-family:var(--body);fill:var(--ink)}
+.chart{width:100%;height:auto;background:#fff;border:2px solid var(--ink);border-radius:8px}
+
+
+/* typed answers, newspaper, photos */
+.inp{font:inherit;color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:8px;padding:9px 12px}
+input.inp{width:9em} textarea.inp{width:100%;resize:vertical}
+.newspaper{background:#f2f0ea;font-family:Georgia,"Times New Roman",serif}
+.newspaper h2{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:30px}
+.np-head{display:flex;justify-content:space-between;gap:12px;border-top:4px double var(--ink);border-bottom:1px solid var(--ink);padding:6px 0;font-size:15px;letter-spacing:.06em;text-transform:uppercase}
+.np-head span:first-child{font-weight:700}
+.np-body{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.np-body>div{flex:1 1 300px;display:flex;flex-direction:column;gap:10px}
+.np-body figure{margin:0;flex:0 0 200px;max-width:200px}
+.np-body img{width:100%;height:220px;object-fit:cover;object-position:top;filter:grayscale(1) contrast(1.15);background:#d8d5cc;border:1px solid var(--ink);display:block}
+.np-body figcaption{font-size:13px;font-style:italic;margin-top:4px}
+.photo{margin:0}
+.photo img{display:block;width:100%;max-height:340px;object-fit:cover;border:2px solid var(--ink);border-radius:6px;background:#ddd}
+.photo.tall img{object-fit:contain;max-height:380px;background:var(--paper-2)}
+.photo figcaption{font-size:14px;margin-top:5px}
+.photo figcaption span{color:var(--muted)}
+
+
+.tips{margin:0;padding-left:1.1em;font-size:16px}
+.notice.left{text-align:left;transform:none}
+.notice.left ol{margin:.4em 0 0;padding-left:1.3em}
+.checks{display:flex;flex-direction:column;gap:6px;font-size:16px}
+.checks label{display:flex;gap:8px;align-items:flex-start}
+.checks input{width:20px;height:20px;flex:none;margin-top:2px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.two .photo img{height:220px}
+table.cc{border-collapse:collapse;width:100%;background:#fff;border:2px solid var(--ink)}
+table.cc th,table.cc td{border-bottom:1px solid #0002;padding:7px 10px;text-align:left;vertical-align:top}
+table.cc th{width:9em;font-weight:700}
+table.cc.views th{width:45%;font-weight:400}
+label[for="vwhy"]{margin-top:4px}
+.inp.wide{width:100%}
+.m-sup2{color:#a86f0c}.m-att2{color:var(--coral)}.m-tru2{color:var(--teal)}
+.para{white-space:pre-wrap;background:#fff;border:2px solid var(--ink);border-radius:8px;padding:10px 14px}
+
+.graded,.handin{background:#fff3d6;border:3px solid var(--amber);border-radius:10px;padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.handin h2,.handin h3{margin:0}
+.namefields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.namefields label{display:flex;flex-direction:column;gap:4px;font-size:15px}
+.namefields input{font:inherit;color:var(--ink);background:#fff;padding:9px 12px;border:3px solid var(--ink);border-radius:8px}
+.title .namefields{max-width:640px}
+.title .namefields label{color:var(--paper)}
+.steps{margin:0;padding-left:1.3em}
+details summary{cursor:pointer;font-weight:700}
+details textarea{width:100%;margin-top:6px;font-size:15px}
+.confirm{display:flex;gap:8px;align-items:center;font-weight:700}
+.confirm input{width:22px;height:22px}
+/* glossary */
+.g{border-bottom:2px dotted var(--teal);cursor:help}
+.speech.narr .g{border-color:#6fc3c9}
+#gloss{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:var(--paper);border:2px solid var(--amber);border-radius:8px;padding:10px 16px;max-width:min(92%,560px);z-index:5;font-size:17px}
+#gloss[hidden]{display:none}
+#gloss b{color:var(--amber)}
+#toast{position:absolute;right:16px;top:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;z-index:4;pointer-events:none}
+.t{background:var(--ink);color:var(--paper);border-radius:6px;padding:5px 12px;font-weight:700;font-size:16px;animation:pop 2.6s forwards}
+@keyframes pop{0%{opacity:0;transform:translateY(-6px)}10%,80%{opacity:1;transform:none}100%{opacity:0}}
+
+/* title */
+.title{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;justify-content:flex-start;gap:14px;padding:28px 24px;background:linear-gradient(#0000 10%,#0b121bee 62%)}
+.title h1{font-family:var(--display);font-weight:400;color:var(--paper);font-size:clamp(40px,8vw,84px);line-height:1;margin:0;text-shadow:4px 4px 0 var(--ink)}
+.title p{color:var(--paper);margin:0;max-width:56ch;font-size:20px}
+.title .chap{color:var(--amber);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:15px}
+.title label{color:var(--paper);font-size:15px;display:flex;flex-direction:column;gap:4px;max-width:420px}
+.title input{font:inherit;color:var(--ink);padding:9px 12px;border:3px solid var(--ink);border-radius:8px;background:var(--paper)}
+.rule{background:var(--paper);border:3px solid var(--ink);border-radius:8px;padding:8px 14px;max-width:560px;font-size:17px}
+
+/* ---------- motion: everything ends in its normal state, so with reduced motion nothing is hidden ---------- */
+.bgl{position:absolute;inset:-2%;background:#2a2118 center/cover no-repeat;opacity:0;transition:opacity .45s ease;animation:kb 40s ease-out forwards}
+.bgl.in{opacity:1}
+@keyframes kb{from{transform:scale(1)}to{transform:scale(1.07)}}
+#sprite{transition:opacity .2s ease,transform .35s cubic-bezier(.2,.8,.3,1)}
+#box.enter .speech{animation:rise .25s ease-out both}
+#box.enter .hint{animation:fadein .3s ease-out .12s both}
+#box.enter .choice,#box.enter .next{animation:rise .25s ease-out both}
+#box.enter .choices .choice:nth-child(1){animation-delay:.12s}
+#box.enter .choices .choice:nth-child(2){animation-delay:.19s}
+#box.enter .choices .choice:nth-child(3){animation-delay:.26s}
+#box.enter .choices .choice:nth-child(4){animation-delay:.33s}
+#box.enter .next{animation-delay:.12s}
+#panel .sheet{animation:rise .28s ease-out both}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.choice,.next,.btn,.opt,.card{transition:transform .12s ease,box-shadow .12s ease,background-color .15s ease}
+@media (hover:hover){.choice:hover,.card:not([disabled]):hover,.opt:not([disabled]):hover{transform:translate(-1px,-1px);box-shadow:6px 6px 0 var(--ink)}}
+/* text messages: a short typing indicator */
+.dots{display:none;gap:5px;padding:4px 0}
+.speech.typing .dots{display:inline-flex}
+.speech.typing p{display:none}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--ink);opacity:.35;animation:blink 1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes blink{0%,100%{opacity:.25;transform:none}40%{opacity:.8;transform:translateY(-3px)}}
+/* meters, stars, day */
+.meter.up .pips{animation:bump .6s ease}
+.meter.down .pips{animation:shake .45s ease}
+.meter.up b{text-shadow:0 0 10px currentColor}
+.meter.down b{text-decoration:line-through 2px}
+.pip.new{animation:pipin .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pipin{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes bump{0%,100%{transform:none}40%{transform:scale(1.18)}}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-4px)}50%{transform:translateX(4px)}75%{transform:translateX(-2px)}}
+.stars.pop,.hud-btn.pop{animation:starpop .7s cubic-bezier(.3,1.6,.5,1)}
+@keyframes starpop{0%{transform:none}35%{transform:scale(1.5) rotate(-8deg);text-shadow:0 0 12px var(--amber)}100%{transform:none}}
+.day.tick{animation:bump .6s ease}
+.t{border-left:6px solid var(--paper)}
+.t.t-sup{border-color:var(--amber)}.t.t-att{border-color:#f08a73}.t.t-tru{border-color:#6fc3c9}.t.t-star{border-color:var(--amber);color:var(--amber)}
+.opt.wrong{animation:shake .4s ease}
+.opt.right{animation:bump .5s ease}
+.spark{position:fixed;width:14px;height:14px;pointer-events:none;z-index:50;color:var(--amber);font-size:18px;line-height:14px;text-shadow:0 0 6px #fff;animation:spark .8s ease-out forwards}
+@keyframes spark{from{transform:translate(0,0) scale(.6);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(1.1);opacity:0}}
+/* stamps */
+.stamp{animation:stampin .45s cubic-bezier(.2,1.4,.4,1) .15s both}
+@keyframes stampin{from{opacity:0;transform:rotate(-4deg) scale(2.2)}to{opacity:1;transform:rotate(-4deg) scale(1)}}
+/* charts grow */
+.bv{transform-box:fill-box;transform-origin:bottom;animation:growv .6s cubic-bezier(.2,.8,.3,1) both}
+.bh{transform-box:fill-box;transform-origin:left;animation:growh .6s cubic-bezier(.2,.8,.3,1) both}
+.lbl{animation:fadein .3s ease-out both}
+@keyframes growv{from{transform:scaleY(0)}to{transform:none}}
+@keyframes growh{from{transform:scaleX(0)}to{transform:none}}
+/* chapter cards */
+.chapcard{background:var(--ink);color:var(--paper);border-color:var(--paper);text-align:center;align-items:center;padding:44px 28px}
+.chapcard .eyebrow{color:var(--amber)}
+.chapcard h2{font-size:clamp(34px,6vw,58px);color:var(--paper);text-shadow:3px 3px 0 #000}
+.chapcard p{font-size:21px}
+.chapcard .rule-line{width:120px;height:4px;background:var(--coral);border-radius:2px;animation:growh .6s ease-out .2s both;transform-origin:center}
+/* vote */
+.seats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.seat{background:#fff;border:2px solid var(--ink);border-radius:8px;padding:12px 6px;text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center;min-height:118px;justify-content:center}
+.seat .who2{font-size:14px;color:var(--muted)}
+.seat .v{font-size:34px;line-height:1;opacity:.25}
+.seat .vl{font-weight:700;font-size:15px;visibility:hidden}
+.seat.for{background:#d6efe9;border-color:var(--teal)}.seat.against{background:#f8ddd6;border-color:var(--coral)}
+.seat.for .v,.seat.against .v{opacity:1;animation:bump .5s ease}
+.seat.for .vl,.seat.against .vl{visibility:visible}
+.tally{font-size:22px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+@media (max-width:560px){.seats{grid-template-columns:repeat(3,1fr)}}
+/* confetti for the winning ending */
+.conf{position:absolute;top:-20px;width:10px;height:16px;z-index:3;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+
+@media (max-width:560px){body{font-size:17px}.list{columns:1}#sprite{height:70%}.sheet{padding:16px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.conf,.spark{display:none}.dots{display:none!important}.speech.typing p{display:block}}
+
+/* language challenges */
+.ptext{background:#fff;border:2px solid var(--ink);border-radius:8px;padding:14px 16px;line-height:1.9}
+.ptext .w{cursor:pointer;border-radius:4px;padding:1px 2px}
+.ptext .w.checked{background:#16212e14;color:#16212e99}
+.ptext .w.fixed{background:#d6efe9;font-weight:700;color:var(--ink)}
+.ptext .w.sel{outline:3px solid var(--amber)}
+.fixbox{border:2px solid var(--amber);background:#fff8e6;border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.marks{font-weight:700}
+.slotrow{border:2px dashed #16212e55;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.slotrow h4{margin:0;font-size:.95em;text-transform:uppercase;letter-spacing:.06em;color:var(--teal)}
+.slotrow .opts{gap:6px}
+.slotrow .opt.pick{background:#fff3d6;border-color:var(--amber);font-weight:700}
+.draft{background:#fff;border:2px solid var(--ink);border-radius:8px;padding:12px 16px}
+.draft .gap{display:inline-block;border-bottom:3px solid var(--amber);min-width:3em;font-weight:700;color:var(--teal)}
+.res{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:start}
+.res .k{font-weight:700}
+.plan{background:#fff;border-left:5px solid var(--amber);padding:8px 12px;border-radius:0 8px 8px 0}
+.plan p{margin:.25em 0}
+/* easter eggs and badges */
+.egg{cursor:pointer;border-bottom:1px dotted transparent}
+.egg.glint{animation:glint 1.6s ease}
+.egg.found{border-bottom-color:var(--amber)}
+@keyframes glint{0%,100%{text-shadow:none}50%{text-shadow:0 0 8px #e3a336,0 0 2px #e3a336}}
+.eggbox{border:2px solid var(--amber);background:#fff8e6;border-radius:8px;padding:10px 14px;margin-top:8px}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.badge{border:2px solid var(--ink);border-radius:10px;padding:8px 10px;background:#fff;display:flex;flex-direction:column;gap:2px;font-size:.88em}
+.badge b{font-size:1.05em}
+.badge .ic{font-size:1.5em;line-height:1}
+.badge.off{opacity:.38;filter:grayscale(1);border-style:dashed}
+.t.t-badge{border-color:var(--teal);color:#bfe6e8}
+@media (prefers-reduced-motion:reduce){.egg.glint{animation:none}}
+.over2{font-size:1.1em;background:#fff;border-left:5px solid var(--coral);padding:10px 14px;border-radius:0 8px 8px 0;margin:0}
+.title>:first-child{margin-top:auto}
+@media (max-width:560px){#hud{gap:4px 10px;padding:6px 10px;font-size:12px}.meter{gap:4px}.pip{width:8px;height:8px;border-width:1.5px}}
+.phonewrap{max-width:540px;margin:0 auto;background:#0b121b;border:3px solid #000;border-radius:26px;padding:12px 14px 18px;box-shadow:5px 5px 0 #000}
+.ph-top{color:#cfd8e3;font-size:14px;text-align:center;margin:0 0 22px;letter-spacing:.03em}
+.phonewrap .speech{box-shadow:none}
+.opt.pick{background:#fff3d6;border-color:var(--amber);font-weight:700}
+.daypass{position:fixed;inset:0;z-index:60;background:#0b121b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:0;transition:opacity .35s ease;color:var(--paper);text-align:center}
+.daypass.on{opacity:1}
+.daypass .dp1{font-family:var(--display);font-size:clamp(30px,6vw,56px);text-shadow:3px 3px 0 #000}
+.daypass .dp2{color:var(--amber);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:16px}
+.flyfind{position:fixed;z-index:70;font-size:34px;color:var(--amber);text-shadow:0 0 12px #e3a336,0 0 3px #fff;pointer-events:none;margin:-20px 0 0 -12px;transition:transform 1.1s cubic-bezier(.5,-.3,.6,1),opacity 1.1s ease-in}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud" hidden>
+    <div class="meter m-sup" title="Supporters: how many people act with you"><b>Supporters</b><span class="pips" id="p-sup"></span></div>
+    <div class="meter m-att" title="Attention: how many people have heard about it"><b>Attention</b><span class="pips" id="p-att"></span></div>
+    <div class="meter m-tru" title="Trust: do adults and the board take you seriously?"><b>Trust</b><span class="pips" id="p-tru"></span></div>
+    <div class="hud-right">
+      <span class="stars" id="h-stars" title="Stars: questions answered correctly at the first try"></span>
+      <span class="day" id="h-day"></span>
+      <button class="hud-btn" id="b-cards" type="button">My notes</button>
+    </div>
+  </div>
+  <div id="stage">
+    <div id="shade"></div>
+    <img id="sprite" alt="" hidden>
+    <div id="toast" aria-live="polite"></div>
+    <div id="gloss" role="status" hidden></div>
+    <div id="box" hidden></div>
+    <div id="panel" hidden></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ---------- data ---------- */
+const GLOSS={
+  "pending review":"waiting to be checked; no final decision has been made yet",
+  "school board":"a group of elected local people who make the big decisions for the public schools of a town",
+  "removed":"taken away",
+  "challenge":"to officially ask a school or library to take a book away",
+  "complaint form":"the official paper someone fills in to say what is wrong with a book",
+  "committee":"a small group of people chosen to study a question and decide",
+  "public comment":"the part of a meeting where any person may speak for a short time",
+  "suspended":"not allowed to come to school for some days, as a punishment",
+  "scholarship":"money that pays for your studies, given to very good students",
+  "boycott":"refusing to buy or use something as a protest",
+  "segregated":"with separate places for Black and white people, by law",
+  "pressure group":"an organisation that tries to push politicians or schools to do what it wants",
+  "restricted":"limited; for example, only with a parent's permission",
+  "access":"the possibility to get or use something",
+  "disrupt":"to stop something from working normally",
+  "walkout":"a protest in which people leave school or work together",
+  "inflated":"made to look bigger than it really is",
+  "bigot":"a person who hates people who are different from them",
+  "meme":"a funny picture or joke that spreads online",
+  "car pools":"groups of people sharing cars to travel together",
+  "lunch counter":"a simple restaurant inside a shop where you sit at a long bar",
+  "sit-in":"a protest in which people sit down somewhere and refuse to leave",
+  "irony":"when what happens is the opposite of what you would expect",
+  "memoir":"a book in which someone tells the story of their own life",
+  "leaflets":"single sheets of paper with information, handed out to many people",
+  "coup":"a sudden, illegal seizure of power in a state",
+  "fertile":"able to have children",
+  "seamstress":"a woman whose job is sewing clothes",
+  "fuss":"a lot of noise or excitement about something that is not important",
+  "crusader":"a person who fights hard for a cause",
+  "superintendent":"the person in charge of all the schools in a district; the principal's boss",
+  "vile":"extremely unpleasant and hateful",
+  "intimidation":"frightening someone in order to make them do what you want",
+  "motion":"a formal proposal that a group votes on in a meeting",
+  "rehearse":"to practise something before you do it in public"
+};
+const PEN=[["2021–22",2532],["2022–23",3362],["2023–24",10046],["2024–25",6870],["2025–26",11982]];
+const ALA=[["Boards and administrators",40],["Elected officials and government",31],["Pressure groups",21],["Other or unknown",4],["Parents",3],["Library users",1]];
+const BOOKS={
+  rosa:{title:"Rosa Sits Down",by:"a picture book about Rosa Parks",place:"Montgomery, Alabama, December 1955",
+    img:"ph_rosa",cap:"Rosa Parks in about 1955, with Martin Luther King Jr. in the background.",credit:"Photo: unknown photographer, Ebony Magazine / USIA, public domain",
+    text:["Rosa Parks, a 42-year-old [[seamstress]] and experienced civil rights activist, refuses to give up her bus seat to a white passenger. She is arrested. That same night, local organisers print 35,000 [[leaflets]]: “Don't ride the bus on Monday.”",
+      "On Monday the buses are almost empty, and they stay that way. The [[boycott]] lasts 381 days. To get tens of thousands of people to work, the organisers set up [[car pools]] with about 300 cars and fixed pick-up points. The bus company loses most of its income. In late 1956 the Supreme Court decides that [[segregated]] buses are against the law."],
+    q:"The boycott began with one arrest. What turned it into a movement that lasted more than a year?",
+    opts:["Organisers were ready: leaflets that night, then car pools of their own","The arrest made people so angry that they stayed off the buses without any organisation","The Supreme Court ordered the bus company to end segregation in the very first week"],
+    fb:"Anger started the boycott, but organisation kept it alive. Without the car pools, people could not have stayed off the buses for 381 days. The court decision came at the end, not the beginning.",
+    method:"Boycott: anger starts it, organisation keeps it going"},
+  greens:{title:"Four Seats at the Counter",by:"a history of the Greensboro sit-ins",place:"Greensboro, North Carolina, 1 February 1960",
+    img:"ph_greens",cap:"Part of the Woolworth's lunch counter, today in the National Museum of American History in Washington.",credit:"Photo: Mark Pellegrini, CC BY-SA 2.5",
+    text:["Four Black college students sit down at a “whites only” [[lunch counter]] in a Woolworth's store and politely order coffee. They are refused. They have prepared for this: they are well dressed, they stay calm, and they do not answer when people insult them. They stay until the shop closes.",
+      "The next day they come back with more than twenty students, on the third day with more than sixty, and by the end of the week with hundreds. Within two months, [[sit-in|sit-ins]] have spread to more than fifty cities. The store's sales fall by a fifth. On 25 July 1960, the counter serves its first Black customers: four of the store's own employees."],
+    q:"Which detail best explains why the sit-ins won so much public sympathy?",
+    opts:["They stayed calm while others insulted them, and came back in growing numbers","They chose a store whose manager wanted to change the rules anyway","They stopped after the first day, so nobody was arrested"],
+    fb:"The contrast was the message: polite students on one side, insults on the other, day after day. And because they kept coming back, it could not be ignored.",
+    method:"Sit-in: stay calm, come back every day, bring more people"},
+  birm:{title:"The Children Who Marched",by:"a book about Birmingham in 1963",place:"Birmingham, Alabama, May 1963",
+    img:"ph_birm",cap:"Children protesting in Birmingham in 1963.",credit:"Photo: unknown author, via Wikimedia Commons, CC BY 2.0",
+    text:["For weeks, adults have protested against segregation in Birmingham, with little effect. Many are afraid: whoever is arrested can lose their job. So the organisers turn to people who have no job to lose. On 2 May, more than a thousand school students leave their classes and march into the city centre.",
+      "Hundreds are arrested on the first day, some of them only seven or eight years old. Soon the jails are full. The police turn fire hoses and dogs on the children. The photos go around the world. Eight days after the first march, the city's business leaders agree to end segregation in shops and restaurants."],
+    q:"Adults had protested in Birmingham before, with little effect. What was different about the children's march?",
+    opts:["Full jails, and photos of police violence against children that shocked the country","Children could not be arrested under Alabama law, so the police had to let them march","The march was kept secret from the press until it was over, so nobody could stop it"],
+    fb:"Two things together: numbers the city could not handle, and pictures the country could not ignore. A walkout of twelve students would have ended with twelve punishments and no photos.",
+    method:"Walkout: it needs numbers, and it needs witnesses"},
+  malala:{title:"I Am Malala",by:"Malala Yousafzai",place:"Swat Valley, Pakistan, 2009",
+    img:"ph_malala",cap:"Malala Yousafzai speaking in 2023.",credit:"Photo: flowcomm, CC BY 2.0",
+    text:["The Taliban control the valley and forbid girls to go to school. Malala Yousafzai is eleven. Under a false name, she writes a blog for the BBC about her daily life: the fear on the way to class, the day her school closes. Later she speaks openly in interviews and on television.",
+      "In October 2012 a gunman stops her school bus and shoots her in the head. She survives, is treated in England, and goes on speaking, now to the whole world. In 2014, at seventeen, she becomes the youngest person ever to receive the Nobel Peace Prize."],
+    q:"Malala was a child with no political power. What did her method depend on?",
+    opts:["Reaching listeners far beyond her valley through the media","The open support of the local government","Keeping her real name secret for ever, so that nobody could find her"],
+    fb:"She could not change the rules in her valley. But she could make people far away see what was happening there, and that created pressure from outside.",
+    method:"Going public: write and speak until people far away listen"},
+  hand:{title:"The Handmaid's Tale",by:"Margaret Atwood",place:"The Republic of Gilead, in a possible future",
+    img:"ph_hand",cap:"A poster design for the novel.",credit:"Artwork: Lindsay Silveira, CC BY-ND 2.0",
+    text:["You know this one from class. After a religious [[coup]], the United States has become the Republic of Gilead. Women lose their rights step by step: first their bank accounts and their jobs, then the right to read and write. [[fertile|Fertile]] women like the narrator are forced to bear children for the men who rule.",
+      "Even her name is not her own. “Offred” means “of Fred”: she belongs to her Commander. Margaret Atwood has said that she put nothing into the novel that had not already happened somewhere in history."],
+    q:"Why is it bitter [[irony]] that this novel is on the list?",
+    opts:["A novel warning against a state that takes away the right to read is itself taken away","The novel is set in the future, so it cannot say anything about schools or students today","The novel is far too long to be read in class, so removing it changes nothing for students"],
+    fb:"In Gilead the loss of rights begins with small steps that most people accept. A book removed “pending review” is a small step too. That is an argument you can use.",
+    method:"An example for your speech: how rights are lost step by step"}
+};
+
+/* ---------- state ---------- */
+const KEY="empty-shelf-v5";
+const fresh=()=>({node:"title",sup:1,att:1,tru:3,day:1,stars:0,asked:0,answered:{},typed:{},flags:{},facts:[],books:[],talks:[],acts:[],used:[],names:["",""],views:{},cause:"",causeStep:"",para:"",slogan:"",ending:null,team:"",snap:null,eggs:[],badges:[],proof:null,mail:null,build:null,ask:{},poster:{facts:"",slogan:""},pid:""});
+let S=fresh();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function load(){try{const r=localStorage.getItem(KEY);return r?JSON.parse(r):null}catch(e){return null}}
+function wipe(){try{localStorage.removeItem(KEY)}catch(e){}}
+
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+const stage=$("stage"),box=$("box"),panel=$("panel"),sprite=$("sprite"),hud=$("hud");
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+function rich(s){ // [[term]] or [[term|shown text]]; {{egg|shown text}} for hidden finds
+  return esc(s).replace(/\{\{([a-z0-9]+)\|([^}]+)\}\}/g,(m,k,t)=>`<span class="egg${(S.eggs||[]).includes(k)?" found":""}" role="button" tabindex="0" data-egg="${k}">${t}</span>`).replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,(m,k,t)=>`<span class="g" tabindex="0" role="button" data-g="${k}">${t||k}</span>`);
+}
+function paras(t){return (Array.isArray(t)?t:[t]).map(x=>`<p>${rich(x)}</p>`).join("")}
+document.addEventListener("click",e=>{
+  const eg=e.target.closest(".egg");if(eg){findEgg(eg.dataset.egg,eg);e.stopPropagation();return}
+  const g=e.target.closest(".g"),gl=$("gloss");
+  if(g){gl.innerHTML=`<b>${esc(g.dataset.g)}</b>: ${esc(GLOSS[g.dataset.g]||"")}`;gl.hidden=false;e.stopPropagation();}
+  else gl.hidden=true;
+});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList&&e.target.classList.contains("g"))e.target.click()});
+function toast(msg,cls){const d=document.createElement("div");d.className="t"+(cls?" "+cls:"");d.textContent=msg;$("toast").appendChild(d);setTimeout(()=>d.remove(),2700)}
+function flash(el,cls,ms){if(!el)return;el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls);setTimeout(()=>el.classList.remove(cls),ms||900)}
+const NAMES={sup:"Supporters",att:"Attention",tru:"Trust"};
+function fx(o){
+  const moved=[];
+  for(const k of ["sup","att","tru"]) if(o[k]){const was=S[k];S[k]=Math.max(0,Math.min(8,S[k]+o[k]));toast((o[k]>0?"▲ +":"▼ −")+Math.abs(o[k])+" "+NAMES[k],"t-"+k);moved.push([k,o[k]>0,was])}
+  if(o.day){S.day+=o.day;toast("A day is lost")}
+  if(o.flag) [].concat(o.flag).forEach(f=>S.flags[f]=true);
+  drawHud();
+  moved.forEach(([k,up,was])=>{const m=$("p-"+k);flash(m.parentElement,up?"up":"down");
+    if(up)m.querySelectorAll(".pip").forEach((p,i)=>{if(i>=was&&i<S[k])p.classList.add("new")})});
+}
+function drawHud(){
+  for(const [k,id] of [["sup","p-sup"],["att","p-att"],["tru","p-tru"]]){
+    let h="";for(let i=0;i<8;i++)h+=`<i class="pip${i<S[k]?" on":""}"></i>`;$(id).innerHTML=h;
+    $(id).setAttribute("aria-label",S[k]+" of 8");
+  }
+  $("h-stars").textContent=S.asked?"★ "+S.stars+" of "+S.asked:"★ 0";
+  if(drawHud.day!==undefined&&drawHud.day!==S.day){flash($("h-day"),"tick");if(S.day>drawHud.day&&S.node!=="title")dayPass(S.day-drawHud.day)}drawHud.day=S.day;
+  $("h-day").textContent="Day "+S.day+" of 15";
+}
+function dayPass(n){document.querySelectorAll(".daypass").forEach(x=>x.remove());
+  const d=document.createElement("div");d.className="daypass";d.setAttribute("aria-live","polite");
+  d.innerHTML=`<span class="dp1">${S.day>=15?"The day of the vote":n===1?"The next day …":(["","","Two","Three","Four","Five"][n]||n)+" days later …"}</span><span class="dp2">Day ${S.day} of 15</span>`;
+  document.body.appendChild(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add("on")));
+  setTimeout(()=>{d.classList.remove("on");setTimeout(()=>d.remove(),400)},REDUCE?1000:1600)}
+let spriteJob=0;
+let curBg=null;
+const REDUCE=(()=>{try{return matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}})();
+function setBg(bg){
+  if(!bg||bg===curBg)return;curBg=bg;
+  const d=document.createElement("div");d.className="bgl";d.style.backgroundImage=`url(assets/bg_${bg}.webp)`;
+  stage.insertBefore(d,$("shade"));
+  const show=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{d.classList.add("in");
+    setTimeout(()=>{stage.querySelectorAll(".bgl").forEach(x=>{if(x!==d&&x.parentNode)x.remove()})},500)}));
+  const im=new Image();im.onload=show;im.onerror=show;im.src=`assets/bg_${bg}.webp`;
+}
+function setScene(bg,char,side){
+  setBg(bg);
+  side=side||"left";
+  if(!char){spriteJob++;sprite.hidden=true;sprite.dataset.c="";return}
+  if(sprite.dataset.c===char&&sprite.className===side&&!sprite.hidden)return;
+  const job=++spriteJob,url=`assets/${char}.webp`;
+  sprite.style.opacity=0; // fade out, swap only when the new picture is ready: no jump between characters
+  const im=new Image();
+  im.onload=()=>{if(job!==spriteJob)return;setTimeout(()=>{if(job!==spriteJob)return;
+    const fresh=sprite.hidden||sprite.className!==side||(sprite.dataset.c||"").split("_")[0]!==char.split("_")[0];
+    sprite.style.transition="none";sprite.style.transform=fresh?`translateX(${side==="left"?-28:28}px)`:"none";
+    sprite.src=url;sprite.className=side;sprite.dataset.c=char;sprite.hidden=false;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{sprite.style.transition="";sprite.style.opacity=1;sprite.style.transform="none"}))},sprite.hidden?0:170)};
+  im.src=url;
+}
+
+/* ---------- renderers ---------- */
+function say(n){ // dialogue or narration
+  panel.hidden=true;box.hidden=false;hud.hidden=false;
+  setScene(n.bg,n.msg?null:n.char,n.side);
+  const cls=n.who?(n.msg?"speech text-msg":"speech"):"speech narr";
+  let h=(n.msg?`<div class="phonewrap"><div class="ph-top">📱 ${esc(n.via||("Message from "+n.who))}</div>`:"")+`<div class="${cls}${n.msg&&!REDUCE?" typing":""}">${n.who?`<span class="who">${esc(n.who)}</span>`:""}${n.msg?'<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>':""}${paras(n.text)}</div>`+(n.msg?"</div>":"");
+  const ch=(n.choices||[]).filter(c=>!c.if||c.if());
+  if(ch.length){
+    if(n.vkey)h+=`<p class="hint"><b>Your opinion.</b> There is no right or wrong answer here. Tell each other what you think, then tap.</p>`;
+    else if(n.dilemma)h+=`<p class="hint">Say one reason out loud before you tap.</p>`;
+    h+=`<div class="choices">${ch.map((c,i)=>`<button class="choice" type="button" data-i="${i}">${rich(c.label)}</button>`).join("")}</div>`;
+  } else h+=`<button class="next" type="button">Next</button>`;
+  box.innerHTML=h;box.scrollTop=0;
+  box.classList.remove("enter");void box.offsetWidth;box.classList.add("enter");
+  if(n.msg&&!REDUCE){const sp=box.querySelector(".speech");setTimeout(()=>sp&&sp.classList.remove("typing"),750)}
+  if(n.confetti)confetti();
+  box.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{const c=ch[+b.dataset.i];if(n.vkey)S.views[n.vkey]={q:n.vq,a:c.label.replace(/[“”]/g,"")};if(c.fx)fx(c.fx);if(c.do)c.do();go(c.go)});
+  const nx=box.querySelector(".next");if(nx)nx.onclick=()=>{if(n.fx)fx(n.fx);if(n.do)n.do();go(typeof n.next==="function"?n.next():n.next)};
+}
+function sheet(html,cls){box.hidden=true;panel.hidden=false;panel.innerHTML=`<div class="sheet ${cls||""}">${html}</div>`;panel.scrollTop=0;return panel.firstChild}
+function award(id,ok,el){S.answered[id]=ok;S.asked++;if(ok){S.stars++;toast("★ Star earned","t-star")}drawHud();save();
+  if(ok){flash($("h-stars"),"pop");if(el&&!REDUCE)sparks(el)}}
+function sparks(el){const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+  for(let i=0;i<10;i++){const s=document.createElement("span");s.className="spark";s.textContent="★";const a=i/10*Math.PI*2,d=60+Math.random()*50;
+    s.style.left=x+"px";s.style.top=y+"px";s.style.setProperty("--dx",Math.cos(a)*d+"px");s.style.setProperty("--dy",Math.sin(a)*d+"px");
+    document.body.appendChild(s);setTimeout(()=>s.remove(),850)}}
+function confetti(){if(REDUCE)return;const cols=["#e3a336","#2c7f86","#d9573f","#f6efe0","#6fc3c9"];
+  for(let i=0;i<46;i++){const c=document.createElement("div");c.className="conf";c.style.left=Math.random()*100+"%";c.style.background=cols[i%cols.length];
+    c.style.animationDuration=(2.4+Math.random()*1.8)+"s";c.style.animationDelay=(Math.random()*.9)+"s";stage.appendChild(c);setTimeout(()=>c.remove(),5200)}}
+function nextOf(n){return typeof n.next==="function"?n.next():n.next}
+function quiz(n){ // multiple choice: one try, star if right, always continue
+  hud.hidden=false;if(n.bg)setScene(n.bg,n.char,n.side);
+  const order=n.opts.map((o,i)=>i);
+  let hsh=0;for(const c of n.id)hsh=(hsh*31+c.charCodeAt(0))%9973;
+  for(let r=hsh%order.length;r>0;r--)order.push(order.shift());
+  if(hsh%2)order.reverse();
+  const el=sheet(`${n.pre||""}<span class="eyebrow">Question for a star</span><h3>${rich(n.q)}</h3>
+    <div class="opts">${order.map(i=>`<button class="opt" type="button" data-i="${i}">${rich(n.opts[i])}</button>`).join("")}</div>
+    <div id="qfb"></div><div class="row"><span></span><button class="btn" id="qnext" type="button" disabled>Next</button></div>`);
+  const done=ok=>{
+    el.querySelectorAll(".opt").forEach(b=>{b.disabled=true;if(+b.dataset.i===0)b.classList.add("right")});
+    $("qfb").innerHTML=`<div class="fb${ok?"":" no"}"><b>${ok?"Correct. You earn a star.":"Not quite."}</b>${rich(n.fb)}</div>`;
+    $("qnext").disabled=false;
+  };
+  if(S.answered[n.id]!==undefined)done(S.answered[n.id]);
+  el.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+    const ok=+b.dataset.i===0;if(!ok)b.classList.add("wrong");
+    award(n.id,ok,b);if(n.onAnswer)n.onAnswer(ok);done(ok);
+  });
+  $("qnext").onclick=()=>go(nextOf(n));
+}
+function typeq(n){ // short typed answer (a number or a word): one try
+  hud.hidden=false;if(n.bg)setScene(n.bg,n.char,n.side);
+  sheet(`${n.pre||""}<span class="eyebrow">Question for a star · type your answer</span><h3><label for="tq">${rich(n.q)}</label></h3>
+    <div class="row" style="justify-content:flex-start"><input class="inp" id="tq" type="text" inputmode="${n.mode||"text"}" maxlength="24" autocomplete="off"><span>${esc(n.unit||"")}</span><button class="btn" id="tcheck" type="button">Check</button></div>
+    <div id="qfb"></div><div class="row"><span></span><button class="btn" id="qnext" type="button" disabled>Next</button></div>`);
+  const done=ok=>{$("tq").disabled=true;$("tcheck").disabled=true;
+    $("qfb").innerHTML=`<div class="fb${ok?"":" no"}"><b>${ok?"Correct. You earn a star.":"Not quite."}</b>${rich(n.fb)}</div>`;$("qnext").disabled=false};
+  if(S.answered[n.id]!==undefined){$("tq").value=S.typed[n.id]||"";done(S.answered[n.id])}
+  const check=()=>{const v=$("tq").value.trim();if(!v)return;S.typed[n.id]=v;const ok=!!n.accept(v);award(n.id,ok,$("tcheck"));if(n.onAnswer)n.onAnswer(ok);done(ok)};
+  $("tcheck").onclick=check;$("tq").onkeydown=e=>{if(e.key==="Enter")check()};
+  $("qnext").onclick=()=>go(nextOf(n));
+}
+function writeq(n){ // one or two sentences; the game looks for the key elements and shows a model answer
+  hud.hidden=false;if(n.bg)setScene(n.bg,n.char,n.side);
+  sheet(`${n.pre||""}<span class="eyebrow">Question for a star · write</span><h3><label for="wq">${rich(n.q)}</label></h3>
+    ${n.bank?`<p class="src">Useful words: ${esc(n.bank)}</p>`:""}
+    <textarea class="inp" id="wq" rows="3" maxlength="400"></textarea>
+    <div class="row"><span class="src" id="wcount">0 words</span><button class="btn" id="wcheck" type="button" disabled>Check</button></div>
+    <div id="qfb"></div><div class="row"><span></span><button class="btn" id="qnext" type="button" disabled>Next</button></div>`);
+  const words=()=>($("wq").value.trim().match(/\S+/g)||[]).length;
+  const show=()=>{const v=$("wq").value;const hits=n.elements.map(e=>e.re.test(v));const ok=hits.every(Boolean);
+    $("wq").disabled=true;$("wcheck").disabled=true;
+    $("qfb").innerHTML=`<div class="fb${ok?"":" no"}"><b>${ok?"All the key points are there. You earn a star.":"Something is missing."}</b>
+      ${n.elements.map((e,i)=>`${hits[i]?"✓":"✗"} ${esc(e.label)}`).join("<br>")}<br><br><i>One possible answer:</i> ${esc(n.model)}</div>`;
+    $("qnext").disabled=false;return ok};
+  if(S.answered[n.id]!==undefined){$("wq").value=S.typed[n.id]||"";show()}
+  $("wq").oninput=()=>{const w=words();$("wcount").textContent=w+(w===1?" word":" words");$("wcheck").disabled=w<(n.min||8)};
+  $("wcheck").onclick=()=>{S.typed[n.id]=$("wq").value.trim();const ok=show();award(n.id,ok,$("wcheck"));if(n.onAnswer)n.onAnswer(ok)};
+  $("qnext").onclick=()=>go(nextOf(n));
+}
+function penChart(){
+  const W=640,H=300,L=64,B=40,T=24,max=12000,bw=72,gap=(W-L-20-bw*5)/4;
+  let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar chart: school book bans in the USA per school year, 2021-22 to 2025-26">`;
+  for(const v of [0,4000,8000,12000]){const y=H-B-(H-B-T)*v/max;s+=`<line x1="${L}" x2="${W-12}" y1="${y}" y2="${y}" stroke="#16212e22"/><text x="${L-8}" y="${y+5}" text-anchor="end" font-size="14">${v.toLocaleString("en-US")}</text>`}
+  PEN.forEach(([yr,v],i)=>{const x=L+8+i*(bw+gap),h=(H-B-T)*v/max,y=H-B-h;
+    s+=`<rect class="bv" style="animation-delay:${i*90}ms" x="${x}" y="${y}" width="${bw}" height="${h}" fill="${i===4?"#d9573f":"#2c7f86"}" stroke="#16212e" stroke-width="2"/><text class="lbl" style="animation-delay:${450+i*90}ms" x="${x+bw/2}" y="${y-6}" text-anchor="middle" font-size="15" font-weight="700">${v.toLocaleString("en-US")}</text><text x="${x+bw/2}" y="${H-B+20}" text-anchor="middle" font-size="14">${yr}</text>`});
+  return s+`</svg><p class="src">School book bans recorded in US public schools per school year. Source: PEN America, Index of School Book Bans.</p>`;
+}
+function alaChart(){
+  const W=640,rowH=34,L=290,H=ALA.length*rowH+16;
+  let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar chart: who started attempts to remove books from US libraries in 2025">`;
+  ALA.forEach(([n,v],i)=>{const y=10+i*rowH,w=(W-L-60)*v/40;
+    s+=`<text x="${L-10}" y="${y+19}" text-anchor="end" font-size="15">${n}</text><rect class="bh" style="animation-delay:${i*80}ms" x="${L}" y="${y+3}" width="${Math.max(w,3)}" height="22" fill="${i>3?"#e3a336":"#2c7f86"}" stroke="#16212e" stroke-width="2"/><text class="lbl" style="animation-delay:${450+i*80}ms" x="${L+Math.max(w,3)+8}" y="${y+20}" font-size="15" font-weight="700">${v}%</text>`});
+  return s+`</svg><p class="src">Who started attempts to remove books from US public, school and university libraries in 2025. Source: American Library Association.</p>`;
+}
+function factHtml(f){return `<div class="factcard ${f.kind}"><span class="tag ${f.kind==="exa"?"exa":""}">${f.kind==="exa"?"Exaggerated":"Accurate"}</span>${esc(f.text)}</div>`}
+function notes(){
+  const allies=[];if(S.flags.dani)allies.push("Dani");if(S.flags.priya)allies.push(S.flags.priyaDeal?"Priya and the debate club":"Priya (for now)");
+  if(S.flags.hartleyMet)allies.push("Mrs. Hartley is listening");if(S.flags.calebFair)allies.push("Caleb respects you");
+  sheet(`<h2>My notes</h2>
+    <h3>Fact cards</h3>${S.facts.length?S.facts.map(factHtml).join(""):"<p>No fact cards yet.</p>"}
+    <h3>Books read</h3>${S.books.length?S.books.map(b=>`<p><b>${esc(BOOKS[b].title)}</b>: ${esc(BOOKS[b].method)}</p>`).join(""):"<p>None yet.</p>"}
+    <h3>People</h3><p>${allies.length?esc(allies.join(" · ")):"Nobody yet."}</p>
+    <h3>Hidden details: ${(S.eggs||[]).length} of ${EGG_N}</h3><p class="src">Some words in the story can be tapped. Not every detail is on every path.</p>${eggsHTML(true)}
+    ${HOSTED?`<h3>Not finished?</h3><p>Take your game home: you get a link with your progress, and you continue on another device exactly where you stopped.</p><div class="row" style="justify-content:flex-start"><button class="btn ghost" id="n-move" type="button">Continue on another device</button></div>`:""}
+    <div class="row"><button class="btn ghost" id="n-restart" type="button">Start the game again</button><button class="btn" id="n-back" type="button">Back to the story</button></div>`);
+  if(HOSTED)$("n-move").onclick=moveDevice;
+  $("n-back").onclick=()=>go(S.node);
+  $("n-restart").onclick=()=>{sheet(`<h2>Start again?</h2><p>Your progress in this game will be deleted.</p><div class="row"><button class="btn ghost" id="r-no" type="button">No, go back</button><button class="btn" id="r-yes" type="button">Yes, start again</button></div>`);
+    $("r-no").onclick=()=>go(S.node);$("r-yes").onclick=()=>{wipe();S=fresh();go("title")}};
+}
+$("b-cards").onclick=notes;
+
+/* ---------- continue on another device: the progress travels inside the link, nothing is stored on a server ---------- */
+const HOSTED=!window.claude;
+const b64u=bytes=>{let t="";bytes.forEach(b=>t+=String.fromCharCode(b));return btoa(t).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
+const unb64u=str=>{const t=atob(str.replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(t,c=>c.charCodeAt(0))};
+async function packState(){const json=JSON.stringify(Object.assign({},S,{snap:null}));
+  try{if(window.CompressionStream){const st=new Blob([json]).stream().pipeThrough(new CompressionStream("deflate-raw"));return "z"+b64u(new Uint8Array(await new Response(st).arrayBuffer()))}}catch(e){}
+  return "j"+b64u(new TextEncoder().encode(json))}
+async function unpackState(code){const bytes=unb64u(code.slice(1));
+  if(code[0]==="z"){const st=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));return JSON.parse(await new Response(st).text())}
+  return JSON.parse(new TextDecoder().decode(bytes))}
+async function moveDevice(){save();
+  const url=location.origin+location.pathname+"#resume="+(await packState());
+  sheet(`<span class="eyebrow">Not finished?</span><h2>Continue on another device</h2>
+    <p>This link contains your whole game so far: your choices, your stars, your names and anything you have written. It is not stored anywhere else, only in the link. Send it to yourself, open it at home on a phone, tablet or computer, and you continue exactly here.</p>
+    <div class="row" style="justify-content:flex-start"><button class="btn" id="mv-copy" type="button">Copy the link</button>${navigator.share?`<button class="btn" id="mv-share" type="button">Send the link…</button>`:""}</div>
+    <p class="src" id="mv-msg" aria-live="polite"></p>
+    <div id="mv-qr"></div>
+    <details><summary>Show the link</summary><textarea class="inp" id="mv-raw" rows="4" readonly></textarea></details>
+    <p class="src">Only one of you needs to continue. Remember: your statement only counts once it is uploaded to IServ.</p>
+    <div class="row"><span></span><button class="btn ghost" id="mv-back" type="button">Back to the story</button></div>`);
+  $("mv-raw").value=url;
+  $("mv-copy").onclick=()=>{const no=()=>{$("mv-msg").textContent="Copying did not work. Open “Show the link” and copy it by hand.";document.querySelector("details").open=true};
+    try{navigator.clipboard.writeText(url).then(()=>{$("mv-msg").textContent="Copied. Paste it into a message or an email to yourself."},no)}catch(e){no()}};
+  if(navigator.share)$("mv-share").onclick=()=>{navigator.share({title:"The Empty Shelf: our game",url}).catch(()=>{})};
+  if(url.length<2300){const draw=()=>{try{const q=qrcode(0,"L");q.addData(url);q.make();$("mv-qr").innerHTML=`<p><b>Or scan this code with your phone:</b></p><div style="background:#fff;display:inline-block;padding:10px;border-radius:8px">${q.createSvgTag({cellSize:4,margin:2})}</div>`}catch(e){}};
+    if(window.qrcode)draw();else{const sc=document.createElement("script");sc.src="qrcode.js";sc.onload=draw;document.head.appendChild(sc)}}
+  $("mv-back").onclick=()=>go(S.node)}
+async function tryResume(){const m=location.hash.match(/^#resume=([A-Za-z0-9_-]+)$/);if(!m)return false;
+  let o;try{o=await unpackState(m[1])}catch(e){return false}
+  if(!o||!o.node)return false;
+  hud.hidden=true;box.hidden=true;setScene("title");
+  const had=load(),names=(o.names||[]).filter(Boolean).join(" & ")||"team";
+  sheet(`<span class="eyebrow">Welcome back</span><h2>${esc(names)}</h2><p>Day ${o.day} of 15 · ★ ${o.stars} of ${o.asked}. Your game continues exactly where you stopped.</p>
+    ${had&&had.node&&had.node!=="title"?"<p><b>Careful:</b> the game that is saved on this device will be replaced.</p>":""}
+    <div class="row"><button class="btn ghost" id="rs-no" type="button">No, start normally</button><button class="btn" id="rs-yes" type="button">Continue our game</button></div>`);
+  const clear=()=>{try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}};
+  $("rs-no").onclick=()=>{clear();go("title")};
+  $("rs-yes").onclick=()=>{clear();S=Object.assign(fresh(),o);const n=S.node;snap(n);save();drawHud.day=undefined;drawHud();go(n)};
+  return true}
+
+/* ---------- easter eggs and badges ---------- */
+const EGGS={
+  bed:"Later you check. The novel is under your bed, next to one sock and a library book from 2023 that you should really return.",
+  f451:"Someone has written in pencil at the bottom of the page: “Fahrenheit 451?” It is not on the list. A novel about a country that burns its books, and nobody thought of removing it. Perhaps nobody on the list has read it.",
+  ad:"At the bottom of the page, a small ad: “LOST: one copy of The Handmaid's Tale, probably under a bed. Reward: none.” Somebody at the Gazette has a sense of humour, or knows you very well.",
+  sketch:"Dani turns the sketchbook round for a second. It is not empty after all: a drawing of shelf A with all the gaps, and in one gap a tiny figure reading a book. Then Dani snaps it shut.",
+  box:"Inside the box, taped to the lid, is a note in shaky handwriting: “Return when finished. Or don't. Books are for keeping. A. A.”",
+  lemon:"Four of the glasses hold plain water. The fifth has a slice of lemon in it. That one is Mr. Brenner's, of course.",
+  scrap:"Ms. Okafor lets you look into the scrapbook. The first page: 1999, a complaint against Harry Potter (“witchcraft”). It stayed. 2007, a complaint against a dictionary. It stayed too. Your notice gets its own page."};
+const EGG_N=Object.keys(EGGS).length;
+const EGG_T={bed:"Under the bed",f451:"The missing classic",ad:"The classified ad",sketch:"Dani's sketchbook",box:"The note in the box",lemon:"The fifth glass",scrap:"The scrapbook"};
+function eggsHTML(full){const f=S.eggs||[];return `<div class="badges">${Object.keys(EGGS).map(k=>f.includes(k)?`<div class="badge"><span class="ic">✦</span><b>${esc(EGG_T[k])}</b>${full?`<span>${esc(EGGS[k])}</span>`:""}</div>`:`<div class="badge off"><span class="ic">✦</span><b>???</b><span>Still hidden somewhere</span></div>`).join("")}</div>`}
+function flyFind(el){const t=$("b-cards");if(!el||!t||REDUCE){flash(t,"pop");return}
+  const a=el.getBoundingClientRect(),b=t.getBoundingClientRect(),f=document.createElement("div");f.className="flyfind";f.textContent="✦";
+  f.style.left=(a.left+a.width/2)+"px";f.style.top=(a.top+a.height/2)+"px";document.body.appendChild(f);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transform=`translate(${b.left+b.width/2-a.left-a.width/2}px,${b.top+b.height/2-a.top-a.height/2}px) scale(.6) rotate(540deg)`;f.style.opacity=".2"}));
+  setTimeout(()=>{f.remove();flash(t,"pop")},1150)}
+function findEgg(k,el){if(!EGGS[k])return;const fresh=!(S.eggs||[]).includes(k);
+  if(fresh){S.eggs=(S.eggs||[]).concat(k);save();toast("✦ Hidden detail "+S.eggs.length+" of "+EGG_N+": "+EGG_T[k],"t-star");if(el&&!REDUCE)sparks(el);flyFind(el);if(S.eggs.length===EGG_N){badge("eggs");confetti()}}
+  document.querySelectorAll('.egg[data-egg="'+k+'"]').forEach(x=>x.classList.add("found"));
+  const host=el&&(el.closest(".speech")||el.closest(".sheet"));if(!host)return;
+  host.querySelectorAll(".eggbox").forEach(x=>x.remove());
+  const d=document.createElement("div");d.className="eggbox";d.innerHTML="<b>✦ Hidden detail</b> "+esc(EGGS[k]);host.appendChild(d);}
+setInterval(()=>{if(REDUCE)return;const es=[...document.querySelectorAll(".egg:not(.found)")];if(!es.length)return;const e=es[Math.floor(Math.random()*es.length)];e.classList.remove("glint");void e.offsetWidth;e.classList.add("glint")},9000);
+const BADGES={
+  listener:["👂","Listener","You visited Mrs. Hartley, never mocked her, and were fair to Caleb."],
+  proof:["🔍","Proofreader","You found all five mistakes in Dani's post."],
+  formal:["🎩","Formal writer","Your email to the board was perfect."],
+  sup:["📣","A real movement","Supporters full at the vote."],
+  att:["📰","Front page","Attention full at the vote."],
+  tru:["🏛️","Taken seriously","Trust full at the vote."],
+  word:["🤞","Kept your word","You kept every promise you made."],
+  cool:["🧊","Cool head","You never attacked a person, not even when it was tempting."],
+  stars:["⭐","Full sky","All fourteen stars."],
+  eggs:["✦","Sharp eyes","You found every hidden detail."]};
+function badge(k){if(!BADGES[k]||(S.badges||[]).includes(k))return;S.badges=(S.badges||[]).concat(k);save();toast(BADGES[k][0]+" Badge: "+BADGES[k][1],"t-badge")}
+function endBadges(){
+  if(S.flags.hartleyMet&&!S.flags.mocked&&S.flags.calebFair)badge("listener");
+  if(S.sup>=8)badge("sup");if(S.att>=8)badge("att");if(S.tru>=8)badge("tru");
+  if(!(S.flags.promisedWalkout&&!S.acts.includes("walkout"))&&!(S.flags.priyaDeal&&S.flags.walkedOut))badge("word");
+  if(!S.flags.rude)badge("cool");
+  if(S.stars>=14)badge("stars");}
+function badgesHTML(){return `<div class="badges">${Object.entries(BADGES).map(([k,b])=>`<div class="badge${(S.badges||[]).includes(k)?"":" off"}"><span class="ic">${b[0]}</span><b>${esc(b[1])}</b><span>${esc(b[2])}</span></div>`).join("")}</div>`}
+function badgesText(){return Object.entries(BADGES).filter(([k])=>(S.badges||[]).includes(k)).map(([k,b])=>b[1]).join(", ")||"none"}
+
+const N={};
+const lib="library",hall="hallway";
+/* ---------- language challenges ---------- */
+function hashOrder(id,n){const o=[...Array(n).keys()];let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))%9973;for(let r=h%n;r>0;r--)o.push(o.shift());if(h%2)o.reverse();return o}
+/* 1 · proofread Dani's post */
+const PROOF_ERR={
+  e1:{show:"fourty",opts:["forty","fourthy","fortie"],why:"Spelling: four and fourteen, but forty."},
+  e2:{show:"was",opts:["were","is","being"],why:"The subject is plural (forty books), so the verb is plural: “were removed”."},
+  e3:{show:"has rose",opts:["has risen","has raised","rose has"],why:"rise – rose – risen. “Raise” needs an object: you raise your hand, but numbers rise."},
+  e4:{show:"banned forever",opts:["taken off the shelves, at least for a time,","banned permanently from every school library","removed for good by angry parents everywhere"],why:"PEN America also counts books that were removed for a few weeks. “Forever” is exactly the exaggeration Mr. Brenner is waiting for."},
+  e5:{show:"everywhere in the country",opts:["mostly in two states, Texas and Florida","in every single state of the United States","all over America, from Texas to New York"],why:"About 95% of the cases came from Texas and Florida, as Ms. Okafor said. “Everywhere” is too strong."}};
+const PROOF_TEXT=["Last Friday,",{e:"e1"},"books",{e:"e2"},"removed from our library without any review. Since 2021–22, the number of school book bans in the US",{e:"e3"},"almost fivefold, and books are now",{e:"e4"},{e:"e5"},". Many of the titles on our list are by queer authors and authors of colour. If you think this is wrong, come to the library tomorrow before school and see the empty shelf for yourself."];
+N.s2_post0={bg:lib,char:"dani_neutral",side:"left",who:"Dani",text:["Before we go: I've written a post for the student page. Three hundred people follow it, and I want everyone at the library tomorrow.","Can you check it first? If there's one mistake in it, Priya Shah will screenshot it and circle it in red. She does that."],next:"s2_proof"};
+N.s2_proof=()=>{setScene(lib,"dani_neutral","left");
+  const fixes={},checked=new Set();let marks=8,sel=null;
+  let h="",wi=0;
+  PROOF_TEXT.forEach(p=>{if(typeof p==="string"){p.split(" ").filter(Boolean).forEach(w=>{h+=(/^[.,]$/.test(w)?"":" ")+`<span class="w" data-w="${wi++}">${esc(w)}</span>`})}
+    else h+=` <span class="w" data-e="${p.e}">${esc(PROOF_ERR[p.e].show)}</span>`});
+  const el=sheet(`<span class="eyebrow">Challenge · proofread before you post</span><h2>Find the mistakes in Dani's post</h2>
+    <p>There are <b>five mistakes</b>: some are grammar or spelling, some are facts that you know are wrong. Tap a word you think is wrong. You have <span class="marks" id="pf-marks">8 marks</span>: every tap on a correct word uses one up.</p>
+    <div class="ptext" id="pf-text">${h}</div>
+    <div id="pf-box"></div>
+    <div class="row"><span class="src" id="pf-count">0 of 5 corrected</span><button class="btn" id="pf-post" type="button">Post it</button></div>`);
+  const upd=()=>{$("pf-marks").textContent=marks+(marks===1?" mark":" marks");$("pf-count").textContent=Object.keys(fixes).length+" of 5 corrected"};
+  el.querySelectorAll("#pf-text .w").forEach(w=>w.onclick=()=>{
+    el.querySelectorAll(".w.sel").forEach(x=>x.classList.remove("sel"));
+    const e=w.dataset.e;
+    if(!e){if(checked.has(w.dataset.w))return;if(marks<=0){$("pf-box").innerHTML=`<div class="fixbox">You have no marks left. Post it, or think again about the parts you have already changed.</div>`;return}
+      marks--;checked.add(w.dataset.w);w.classList.add("checked");upd();$("pf-box").innerHTML=`<div class="fixbox">You look closely at “${esc(w.textContent)}”. This part is correct.</div>`;return}
+    if(!fixes[e]&&!w.dataset.paid){if(marks<=0){$("pf-box").innerHTML=`<div class="fixbox">You have no marks left.</div>`;return}marks--;w.dataset.paid=1;upd()}
+    w.classList.add("sel");const er=PROOF_ERR[e],ord=hashOrder(e+"pf",3);
+    $("pf-box").innerHTML=`<div class="fixbox"><b>“${esc(er.show)}” should be …</b><div class="opts">${ord.map(i=>`<button class="opt" type="button" data-i="${i}">${esc(er.opts[i])}</button>`).join("")}<button class="opt" type="button" data-i="-1">Leave it as it is</button></div></div>`;
+    $("pf-box").querySelectorAll(".opt").forEach(b=>b.onclick=()=>{const i=+b.dataset.i;w.classList.remove("sel");
+      if(i<0){delete fixes[e];w.textContent=er.show;w.classList.remove("fixed")}else{fixes[e]=i;w.textContent=er.opts[i];w.classList.add("fixed")}
+      $("pf-box").innerHTML="";upd()})});
+  $("pf-post").onclick=()=>{
+    const right=Object.keys(PROOF_ERR).filter(k=>fixes[k]===0).length;S.proof=right;
+    award("s2_proof",right>=4,$("pf-post"));if(right===5)badge("proof");
+    sheet(`<span class="eyebrow">Your post · ${right} of 5 mistakes corrected</span><h2>${right>=4?"Clean enough to post":"Some mistakes went online"}</h2>
+      <div class="res">${Object.entries(PROOF_ERR).map(([k,er])=>`<span class="k">${fixes[k]===0?"✓":"✗"}</span><span><b>${esc(er.show)} → ${esc(er.opts[0])}</b><br>${esc(er.why)}</span>`).join("")}</div>
+      <p>${right>=4?"Four or five mistakes corrected: you earn a star.":"You need at least four corrections for the star."}</p>
+      <div class="row"><span></span><button class="btn" id="pf-next" type="button">Next</button></div>`);
+    $("pf-next").onclick=()=>go(right>=4?"s2_post_ok":right>=2?"s2_post_mid":"s2_post_bad")};
+};
+N.s2_post_ok={bg:lib,char:"dani_happy",side:"left",who:"Dani",msg:true,text:"300 views by lunch and nobody could correct a single word. Priya liked it. PRIYA. 😳",fx:{att:1},next:"s2_books"};
+N.s2_post_mid={bg:lib,char:"dani_worried",side:"left",who:"Dani",msg:true,text:"Priya commented: “Nice idea. Shame about the grammar.” Two people liked her comment. More than liked my post. 😑",next:"s2_books"};
+N.s2_post_bad={bg:hall,char:"priya_neutral",side:"right",who:"Priya Shah",msg:true,via:"New comment on Dani's post",text:"Screenshot attached, mistakes circled in red. If you want people to take this seriously, check your facts AND your grammar. 🙄",fx:{tru:-1},next:"s2_books"};
+
+/* 2 · the registration email: formal register */
+const MAIL=[
+  {o:"Hey guys,",opts:["Dear Members of the Board,","Hi everybody at the school board,","Dear Board, hello and good morning,"],why:"A formal email opens with “Dear …,”. “Hey guys” is for friends."},
+  {o:"we wanna talk at your meeting on Thursday",opts:["I would like to register to speak at your meeting on Thursday","I want to talk at your meeting on Thursday, if that's okay with you","I would like to hold a speech in front of you at Thursday's meeting"],why:"“I would like to” is polite and formal. And in English you give a speech; you don't “hold” one."},
+  {o:"about the super unfair thing with the forty books.",opts:["regarding the removal of forty titles from the high school library.","about the very unfair thing with the forty books.","concerning the forty books, which is super unfair and honestly really annoying."],why:"“Regarding” plus a noun (“the removal”) is precise and neutral. Name the issue; keep the anger for later."},
+  {o:"You just took them away and didn't even check them.",opts:["The titles were removed without the review that the board's own policy requires.","You simply took them away from the library and did not even check what is in them.","The books got removed from the library without anybody checking them first, which is wrong."],why:"The passive (“were removed”) criticises the decision, not the people. “Got removed” is informal. And “the board's own policy” is the strongest point you have."},
+  {o:"It's a big deal for students.",opts:["This decision affects every student who uses the library and undermines their trust in the board.","This is a really, really big deal for all of us students, and everybody at school is talking about it.","Honestly, this decision is very bad for the students, and I think you should know that right away."],why:"“Affects” and “undermines” are precise verbs. “Really big deal” and “honestly” belong in a conversation, not in a letter to a board."},
+  {o:"Thx, see ya, Dani",opts:["Thank you for your consideration. Sincerely, Dani Reyes","Thanks a lot for reading this, see you all on Thursday! Love, Dani","Thank you so much, bye for now and have a nice day, Dani Reyes"],why:"A formal email ends with thanks, a formal closing (“Sincerely” in American English, or “Kind regards”) and the full name."}];
+N.c2_reg0={bg:hall,char:"dani_happy",side:"left",who:"Dani",text:["Okay, important: if you want to speak at the meeting, you have to register by email with the board's secretary. Deadline is tomorrow at noon.","I've written it already! It's short. Just press send."],next:"c2_reg"};
+N.c2_reg=()=>{setScene(hall,"dani_happy","left");
+  const pick={};
+  const el=sheet(`<span class="eyebrow">Challenge · formal English</span><h2>Make Dani's email formal</h2>
+    <div class="draft"><p><b>To:</b> secretary@larkinfallsschools.org<br><b>Subject:</b> Thursday</p><p>${MAIL.map((m,i)=>`<span class="gap" id="mg${i}">${esc(m.o)}</span>`).join(" ")}</p></div>
+    <p>This is going to five adults who will decide about the books. Choose the best formal version of every part.</p>
+    ${MAIL.map((m,i)=>`<div class="slotrow" data-r="${i}"><h4>Part ${i+1}</h4><div class="opts">${hashOrder("mail"+i,3).map(j=>`<button class="opt" type="button" data-j="${j}">${esc(m.opts[j])}</button>`).join("")}</div></div>`).join("")}
+    <div class="row"><span class="src" id="mg-c">0 of 6 parts chosen</span><button class="btn" id="mg-send" type="button" disabled>Send the email</button></div>`);
+  el.querySelectorAll(".slotrow").forEach(r=>{const i=+r.dataset.r;r.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+    r.querySelectorAll(".opt").forEach(x=>x.classList.remove("pick"));b.classList.add("pick");pick[i]=+b.dataset.j;$("mg"+i).textContent=MAIL[i].opts[pick[i]];
+    const n=Object.keys(pick).length;$("mg-c").textContent=n+" of 6 parts chosen";$("mg-send").disabled=n<6})});
+  $("mg-send").onclick=()=>{const right=MAIL.filter((m,i)=>pick[i]===0).length;S.mail=right;
+    award("c2_reg",right>=5,$("mg-send"));if(right===6)badge("formal");
+    sheet(`<span class="eyebrow">Your email · ${right} of 6 parts formal</span><h2>${right>=5?"Sent: an email a board will take seriously":right>=3?"Sent: polite, but not quite formal":"Sent, and the board will notice how"}</h2>
+      <div class="res">${MAIL.map((m,i)=>`<span class="k">${pick[i]===0?"✓":"✗"}</span><span><b>${esc(m.opts[0])}</b><br>${esc(m.why)}</span>`).join("")}</div>
+      <p>${right>=5?"Five or six formal parts: you earn a star.":"You need at least five formal parts for the star."}</p>
+      <div class="row"><span></span><button class="btn" id="mg-next" type="button">Next</button></div>`);
+    $("mg-next").onclick=()=>go(right>=5?"c2_reg_a":right>=3?"c2_reg_b":"c2_reg_c")};
+};
+N.c2_reg_a={bg:hall,text:"The secretary answers within the hour: “Thank you for your message. You are registered as speaker number 3.” Early enough that the room will still be full and the board will still be listening.",fx:{tru:1},do:()=>{S.flags.early=true},next:"c2_back"};
+N.c2_reg_b={bg:hall,text:"The answer comes the next morning: “You are registered as speaker number 9.” By then some of the audience will have gone home. But you are on the list.",next:"c2_back"};
+N.c2_reg_c={bg:hall,text:"The answer is one line long: “Registered. Speaker 14 of 14.” You find out later that the email was forwarded to all five board members.",fx:{tru:-1},next:"c2_back"};
+
+/* 3 · build your two minutes */
+function buildRows(){
+  const ev=[];S.facts.filter(f=>f.kind==="acc").slice(0,2).forEach(f=>ev.push({t:f.text,ok:true,why:"Accurate and with a source. Nobody in this room can correct you."}));
+  ev.push({t:"Only one parent filled in a complaint form. The other 39 titles arrived as a ready-made list from an outside organisation.",ok:true,why:"A fact from your own town, and the board cannot deny it."});
+  const exa=S.facts.find(f=>f.kind==="exa");
+  ev.push({t:exa?exa.text:"“12,000 books were banned for ever last year.”",ok:false,exa:true,why:"“For ever” is not what the numbers say. Somebody on the board knows that."});
+  ev.push({t:"Everybody knows that book bans never work: the books always come back in the end, and the people who banned them look silly.",ok:false,why:"No source, no number: “everybody knows” is not evidence."});
+  const ex=[{t:"Gender Queer is on the list. For a student like Dani, it was the first book that said: you are not the only one.",ok:true,why:"A real person and a real book: examples like this make an argument stick."},
+    {t:"This board is acting exactly like the regime in The Handmaid's Tale, which took away every right that women had.",ok:false,why:"Comparing five board members to a dictatorship is an exaggeration, and you lose the room."},
+    {t:"My cousin in Ohio reads whatever she likes, and she has turned out completely fine, so these books cannot be dangerous.",ok:false,why:"One person's experience somewhere else proves nothing about this decision."}];
+  if(S.books.includes("hand"))ex.push({t:"In The Handmaid's Tale, rights disappear in small steps that people accept. A book removed “pending review” is such a step.",ok:true,why:"A precise example from a book you know, clearly linked to your point."});
+  return [
+    {h:"1 · Your opinion",opts:[{t:"I am asking this board to return all forty titles and to follow its own review policy.",ok:true,why:"A clear opinion and a clear demand, and it points to the board's own rules."},
+      {t:"There are good arguments on both sides of this question, and everybody in this room deserves to be heard.",ok:false,why:"That is how a discussion begins, not a statement. The board needs to know what you want."},
+      {t:"Whoever put this list together should be ashamed of themselves, and everybody in this room knows who I mean.",ok:false,why:"A personal attack, against rule 3. Mr. Brenner could stop you right here."}]},
+    {h:"2 · Your argument",opts:[{t:"Families should decide for their own children, but one complaint should not decide for nine hundred students.",ok:true,why:"A reason that even people on the other side can accept."},
+      {t:"These books are really, really good, and everyone I know, my friends and my family, loves every single one of them.",ok:false,why:"A feeling, not an argument. The board does not have to like the books; it needs a reason."},
+      {t:"If you remove forty books today, you will burn the whole library tomorrow, and nobody in this town will stop you.",ok:false,why:"An exaggeration. Nobody has suggested burning anything, and the board will say so."}]},
+    {h:"3 · Your evidence",opts:ev},{h:"4 · Your example",opts:ex}];
+}
+N.c2_build=()=>{setScene("meeting");
+  const rows=buildRows(),pick={};
+  const el=sheet(`<span class="eyebrow">Challenge · build your two minutes</span><h2>Build your statement</h2>
+    <p>A strong statement is a chain: <b>opinion → argument → evidence → example</b>. Choose one card for each link. Careful: some cards sound strong and are not. Read rule 3 again if you are unsure.</p>
+    ${rows.map((r,i)=>`<div class="slotrow" data-r="${i}"><h4>${esc(r.h)}</h4><div class="opts">${hashOrder("bd"+i+r.opts.length,r.opts.length).map(j=>`<button class="opt" type="button" data-j="${j}">${esc(r.opts[j].t)}</button>`).join("")}</div></div>`).join("")}
+    <div class="row"><span class="src" id="bd-c">0 of 4 chosen</span><button class="btn" id="bd-go" type="button" disabled>Step up to the microphone</button></div>`);
+  el.querySelectorAll(".slotrow").forEach(r=>{const i=+r.dataset.r;r.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+    r.querySelectorAll(".opt").forEach(x=>x.classList.remove("pick"));b.classList.add("pick");pick[i]=+b.dataset.j;
+    const n=Object.keys(pick).length;$("bd-c").textContent=n+" of 4 chosen";$("bd-go").disabled=n<4})});
+  $("bd-go").onclick=()=>{
+    const ch=rows.map((r,i)=>r.opts[pick[i]]),n=ch.filter(c=>c.ok).length,exa=ch.some(c=>c.exa);
+    S.build={n:n,exa:exa,lines:ch.map(c=>c.t),best:rows.map(r=>r.opts.find(o=>o.ok).t)};
+    S.used=ch[2].ok?[ch[2].t]:[];if(!ch[0].ok&&/ashamed/.test(ch[0].t))S.flags.rude=true;
+    award("c2_build",n===4,$("bd-go"));
+    sheet(`<span class="eyebrow">Your two minutes · ${n} of 4 links strong</span><h2>${n===4?"A chain nobody can break":n>=3?"Strong, with one weak link":n===2?"Half convincing":"The board is not convinced"}</h2>
+      <div class="res">${rows.map((r,i)=>`<span class="k">${ch[i].ok?"✓":"✗"}</span><span><b>${esc(r.h)}:</b> ${esc(ch[i].t)}<br><i>${esc(ch[i].why)}</i></span>`).join("")}</div>
+      <p>${n===4?"All four links are strong: you earn a star.":"You need all four strong links for the star."}</p>
+      <div class="row"><span></span><button class="btn" id="bd-next" type="button">Next</button></div>`);
+    $("bd-next").onclick=()=>{fx(n===4?{tru:1}:n<=1?{tru:-1}:{});go(exa?"c2_corrected":"c2_write")}};
+};
+
+/* gap sentence: tap a phrase, it fills the next gap */
+function gapq(n){hud.hidden=false;if(n.bg)setScene(n.bg,n.char,n.side);
+  const fill=n.answers.map(()=>null),ord=hashOrder(n.id,n.bank.length);
+  const el=sheet(`${n.pre||""}<span class="eyebrow">Question for a star · tap</span><h3>${rich(n.q)}</h3>
+    <div class="draft" id="gq-s"></div><div class="opts" id="gq-b" style="flex-direction:row;flex-wrap:wrap"></div>
+    <div id="qfb"></div><div class="row"><button class="btn" id="gq-check" type="button" disabled>Check</button><button class="btn" id="qnext" type="button" disabled>Next</button></div>`);
+  let done=false;
+  const draw=()=>{$("gq-s").innerHTML=n.parts.map(p=>typeof p==="number"?`<button type="button" class="gap gbtn" data-g="${p}" style="background:none;border:none;border-bottom:3px solid var(--amber);padding:0 6px;cursor:pointer">${fill[p]?esc(fill[p]):"&nbsp;…&nbsp;"}</button>`:esc(p)).join("");
+    $("gq-b").innerHTML=ord.map(i=>n.bank[i]).filter(w=>!fill.includes(w)).map(w=>`<button class="opt" type="button" data-w="${esc(w)}" style="min-height:40px">${esc(w)}</button>`).join("");
+    if(done)return;
+    el.querySelectorAll("#gq-b .opt").forEach(b=>b.onclick=()=>{const i=fill.indexOf(null);if(i<0)return;fill[i]=b.dataset.w;draw()});
+    el.querySelectorAll(".gbtn").forEach(b=>b.onclick=()=>{fill[+b.dataset.g]=null;draw()});
+    $("gq-check").disabled=fill.includes(null)};
+  draw();
+  $("gq-check").onclick=()=>{done=true;const ok=n.answers.every((a,i)=>fill[i]===a);S.typed[n.id]=n.parts.map(p=>typeof p==="number"?fill[p]:p).join("");
+    award(n.id,ok,$("gq-check"));draw();$("gq-check").disabled=true;
+    $("qfb").innerHTML=`<div class="fb${ok?"":" no"}"><b>${ok?"Correct. You earn a star.":"Not quite."}</b>${n.parts.map(p=>typeof p==="number"?"<b style='display:inline'>"+esc(n.answers[p])+"</b>":esc(p)).join("")}<br><br>${esc(n.fb)}</div>`;$("qnext").disabled=false};
+  $("qnext").onclick=()=>go(n.next)}
+
+/* 4 · the board asks back */
+function rebut(n){hud.hidden=false;setScene("meeting",n.char,n.side);
+  const ord=hashOrder(n.id,3);
+  const el=sheet(`<span class="eyebrow">Challenge · the board asks back · question ${n.num} of 3</span><p class="over2"><b>${esc(n.who)}:</b> ${rich(n.q)}</p>
+    <h3>How do you answer?</h3><div class="opts">${ord.map(i=>`<button class="opt" type="button" data-i="${i}">${esc(n.opts[i].t)}</button>`).join("")}</div>
+    <div id="qfb"></div><div class="row"><span></span><button class="btn" id="qnext" type="button" disabled>Next</button></div>`);
+  el.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{const o=n.opts[+b.dataset.i];
+    el.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(+x.dataset.i===0)x.classList.add("right")});if(o.k!=="strong")b.classList.add("wrong");
+    award(n.id,o.k==="strong",b);S.ask[n.id]=o.k;if(o.k==="rude")S.flags.rude=true;
+    $("qfb").innerHTML=`<div class="fb${o.k==="strong"?"":" no"}"><b>${o.k==="strong"?"A strong answer. You earn a star.":o.k==="rude"?"That was an attack, not an answer.":"You gave away your own point."}</b>${esc(o.fb)}</div>`;
+    if(o.k==="rude")fx({tru:-1});else if(o.k==="weak")fx({sup:-1});$("qnext").disabled=false});
+  $("qnext").onclick=()=>go(n.next)}
+N.c2_ask0={bg:"meeting",char:"brenner_neutral",side:"left",who:"Mr. Brenner",text:"Thank you. Before you sit down: members of the board may ask the speaker questions. Please keep your answers short.",do:()=>snap("c2_ask1"),next:"c2_ask1"};
+N.c2_ask1=()=>rebut({id:"c2_ask1",num:1,who:"A board member in a grey suit",char:null,side:"left",q:"Nothing has been banned. These books are under review. So why all the fuss?",
+  opts:[{k:"strong",t:"While they are under review, no student can borrow them. Your own policy keeps a book on the shelf until the committee has read it.",fb:"You answered the point itself, with the board's own rule. That is very hard to argue with."},
+    {k:"rude",t:"With respect, sir, that is exactly what people who ban books have always said, in every country and in every century.",fb:"Mr. Brenner taps the rules sheet: “Address the decision, please, not the person.” Rule 3. Your point was good; the attack cost you."},
+    {k:"weak",t:"That's true, I suppose. If it is only for a few weeks, maybe we should all simply wait patiently for the review.",fb:"Behind you, Dani groans. The books are gone now, whatever the word for it is, and you have just agreed to wait."}],next:"c2_ask2"});
+N.c2_ask2=()=>rebut({id:"c2_ask2",num:2,who:"A board member with reading glasses",char:null,side:"left",q:"Parents have the right to decide what their children read. Surely you agree with that?",
+  opts:[{k:"strong",t:"Yes, for their own children. Mrs. Hartley can decide for her daughter, but one form should not decide for nine hundred students.",fb:"You agreed with what is fair in the objection and then drew the line. Giving away a small point made your big point stronger."},
+    {k:"rude",t:"Parents who want to control what their children read are just afraid that their children might finally learn the truth.",fb:"Twenty parents in the room hear themselves described as cowards. Mr. Brenner reminds you of rule 3."},
+    {k:"weak",t:"Parents don't need to know what we read at all. We are old enough to make these decisions for ourselves, thank you.",fb:"That turns a debate about forty books into a fight with every parent in the room, including the ones on your side."}],next:"c2_ask3"});
+N.c2_ask3=()=>{setScene("meeting");
+  const rows=[{h:"First, show that you take her seriously",opts:[{t:"That is a fair question: not every book suits every age.",ok:true},{t:"Twelve-year-olds see worse things on their phones every day.",ok:false},{t:"Nobody is forcing anyone to read anything.",ok:false}]},
+    {h:"Then offer a fair solution",opts:[{t:"A committee should read the whole book first, and parents can decide for their own child.",ok:true},{t:"So the board should simply trust us, because we are old enough to decide for ourselves.",ok:false},{t:"So let's remove only the books for younger students, and nobody will ever notice the difference.",ok:false}]}];
+  const pick={};
+  const el=sheet(`<span class="eyebrow">Challenge · the board asks back · question 3 of 3</span><p class="over2"><b>The youngest board member:</b> “Some of these books contain explicit scenes. Would you hand them to a twelve-year-old?”</p>
+    <h3>Build your answer from two parts.</h3>
+    ${rows.map((r,i)=>`<div class="slotrow" data-r="${i}"><h4>${esc(r.h)}</h4><div class="opts">${hashOrder("ask3"+i,3).map(j=>`<button class="opt" type="button" data-j="${j}">${esc(r.opts[j].t)}</button>`).join("")}</div></div>`).join("")}
+    <div id="qfb"></div><div class="row"><button class="btn" id="a3-go" type="button" disabled>Answer</button><button class="btn" id="qnext" type="button" disabled>Next</button></div>`);
+  el.querySelectorAll(".slotrow").forEach(r=>{const i=+r.dataset.r;r.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{if($("a3-go").dataset.done)return;
+    r.querySelectorAll(".opt").forEach(x=>x.classList.remove("pick"));b.classList.add("pick");pick[i]=+b.dataset.j;$("a3-go").disabled=Object.keys(pick).length<2})});
+  $("a3-go").onclick=()=>{$("a3-go").dataset.done=1;$("a3-go").disabled=true;
+    const ok=rows.every((r,i)=>r.opts[pick[i]].ok);award("c2_ask3",ok,$("a3-go"));S.ask.c2_ask3=ok?"strong":"weak";
+    el.querySelectorAll(".slotrow").forEach(r=>{const i=+r.dataset.r;r.querySelectorAll(".opt").forEach(b=>{b.disabled=true;if(rows[i].opts[+b.dataset.j].ok)b.classList.add("right");else if(+b.dataset.j===pick[i])b.classList.add("wrong")})});
+    $("qfb").innerHTML=`<div class="fb${ok?"":" no"}"><b>${ok?"A strong answer. You earn a star.":"Not the strongest answer."}</b>Take the worry seriously first, then show a solution that protects young readers without taking books away from everybody. The phone argument and “nobody is forcing anyone” brush her concern aside.</div>`;
+    $("qnext").disabled=false};
+  $("qnext").onclick=()=>go("c2_vote")};
+
+/* ---------- story ---------- */
+
+N.title=()=>{
+  hud.hidden=true;box.hidden=true;panel.hidden=true;setScene("title");
+  const old=load();const can=old&&old.node&&old.node!=="title";
+  const d=document.createElement("div");d.className="title";d.id="titlescreen";
+  d.innerHTML=`<span class="chap">A story in two chapters</span><h1>The Empty Shelf</h1>
+    <p>You are a student at Larkin Falls High School. Over the weekend, forty books have disappeared from the library. In three weeks the school board will vote on whether they are gone for good. That gives you 15 school days.</p>
+    <div class="rule"><b>How to play:</b> Play in pairs and talk in English. You never see yourself in the game: you see the people you talk to. Before you tap a decision, say one reason out loud. Words with a dotted line are explained when you tap them. And keep your eyes open: a few hidden details in the story can be tapped too.</div>
+    <div class="rule"><b>Graded task:</b> near the end of the game you write a short comment that your teacher will grade. You must save it and upload it to IServ. Write both your names below, so the text counts for both of you.</div>
+    <div class="namefields"><label for="name1">Your name<input id="name1" type="text" maxlength="40" autocomplete="off"></label>
+    <label for="name2">Your partner's name (if you play in pairs)<input id="name2" type="text" maxlength="40" autocomplete="off"></label></div>
+    ${REPORT?`<div class="namefields"><label for="tname">Team name for the class screen<input id="tname" type="text" maxlength="24" autocomplete="off" placeholder="Make one up: no real names"></label></div><p class="src">Your team name and your choices appear on your teacher's screen at the end. Your names and your texts do not.</p>`:""}
+    <div class="row" style="justify-content:flex-start"><button class="btn" id="t-start" type="button" disabled>Start</button>${can?`<button class="btn ghost" id="t-cont" type="button">Continue where you stopped</button>`:""}</div>`;
+  stage.appendChild(d);
+  const nm=()=>{$("t-start").disabled=$("name1").value.trim().length<2||(REPORT&&$("tname").value.trim().length<2)};$("name1").oninput=nm;if(REPORT)$("tname").oninput=nm;
+  $("t-start").onclick=()=>{const a=$("name1").value.trim(),b=$("name2").value.trim(),t=REPORT?$("tname").value.trim():"";wipe();S=fresh();S.tname=t;S.pid=Date.now().toString(36)+Math.random().toString(36).slice(2,8);setNames(a,b);d.remove();go("s0")};
+  if(can)$("t-cont").onclick=()=>{S=Object.assign(fresh(),old);d.remove();drawHud.day=undefined;drawHud();go(S.node)};
+};
+
+N.s0=()=>{setScene("title");hud.hidden=false;
+  sheet(`<span class="eyebrow">Before you start</span><h2>Three things decide how this story ends</h2>
+    <table class="cc"><tr><th class="m-sup2">Supporters</th><td>How many people act with you. Without them you are alone at the end.</td></tr>
+    <tr><th class="m-att2">Attention</th><td>How many people have noticed what is happening. A campaign that nobody sees changes nothing.</td></tr>
+    <tr><th class="m-tru2">Trust</th><td>Whether adults and the board take you seriously. Loud is not always convincing.</td></tr></table>
+    <p>Your decisions move these bars. If Supporters or Trust fall to zero, your campaign collapses.</p>
+    <p><b>Stars</b> are separate: you earn them for understanding and for good English, one try each. A wrong answer never stops you.</p>
+    <div class="row"><span></span><button class="btn" id="s0-next" type="button">Begin</button></div>`);
+  $("s0-next").onclick=()=>go("ch1")};
+
+function chapterCard(bg,num,title,line,next){setScene(bg);hud.hidden=false;
+  sheet(`<span class="eyebrow">Chapter ${num}</span><h2>${esc(title)}</h2><div class="rule-line"></div><p>${esc(line)}</p><button class="btn" id="ch-go" type="button">Begin chapter ${num}</button>`,"chapcard");
+  $("ch-go").onclick=()=>go(next)}
+N.ch1=()=>chapterCard(lib,1,"Finding out","Forty books are gone. Find out who took them, and why.","s1_a");
+N.ch2=()=>chapterCard("front",2,"Taking action","Ten school days. Two steps. One vote.","c2_start");
+
+/* Scene 1: the empty shelf */
+N.s1_pattern=()=>{setScene(lib,"okafor_worried","right");
+  const O=[["Many are by or about Black people.",1],["Several are about LGBTQ+ people.",1],["Several are about people who fought for their rights.",1],["They all contain explicit sexual scenes.",0],["They are all new books from the last few years.",0],["They are all about American history.",0]];
+  const el=sheet(`<span class="eyebrow">Look closely · no star here</span><h2>What do many of these books have in common?</h2>
+    <p>Look at the list again with your partner. Tap everything you think is true, then check.</p>
+    <div class="opts">${[2,3,0,4,1,5].map(i=>`<button class="opt" type="button" data-i="${i}">${esc(O[i][0])}</button>`).join("")}</div>
+    <div id="pt-fb"></div><div class="row"><button class="btn" id="pt-check" type="button" disabled>Check</button><button class="btn" id="pt-next" type="button" disabled>Next</button></div>`);
+  const sel=new Set();
+  el.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{if($("pt-check").dataset.done)return;const i=+b.dataset.i;sel.has(i)?sel.delete(i):sel.add(i);b.classList.toggle("pick");$("pt-check").disabled=!sel.size});
+  $("pt-check").onclick=()=>{$("pt-check").dataset.done=1;$("pt-check").disabled=true;
+    el.querySelectorAll(".opt").forEach(b=>{const i=+b.dataset.i;b.disabled=true;b.classList.remove("pick");if(O[i][1])b.classList.add("right");else if(sel.has(i))b.classList.add("wrong")});
+    $("pt-fb").innerHTML=`<div class="fb"><b>What the list shows</b>Many titles are by or about Black people, several are about queer lives, and several tell the story of people who fought for their rights. Nothing on the list tells you which books contain explicit scenes, and a picture book about Rosa Parks certainly does not. The Handmaid's Tale is from 1985 and The Bluest Eye from 1970, and Malala's story takes place in Pakistan. A list alone cannot tell you why each book was chosen. But a pattern like this is a question worth asking out loud.</div>`;
+    $("pt-next").disabled=false};
+  $("pt-next").onclick=()=>go("s1_ok2")};
+N.s1_a={bg:lib,text:"Monday, 7:50 a.m. You have ten minutes before the first bell and one thing to do: borrow The Handmaid's Tale. Mr. Alvarez wants chapter 5 read by Thursday, and your own copy is somewhere {{bed|under your bed}}.",next:"s1_b"};
+N.s1_b={bg:"title",text:"You know where the novel stands: fiction, shelf A, by the window. But today shelf A looks like a mouth with missing teeth. Not one book is gone. Dozens are. And at the end of the shelf, someone has taped up a notice.",next:"s1_notice"};
+N.s1_notice=()=>{setScene("title");
+  sheet(`<div class="notice"><div class="stamp">REMOVED</div><p><b>Removed ${rich("[[pending review]]")}</b><br>by decision of the Larkin Falls ${rich("[[school board]]")}.</p></div>
+    <p>No name, no date, no list. Just a sheet of printer paper and a strip of tape.</p>
+    <div class="row"><span></span><button class="btn" id="nt-next" type="button">Next</button></div>`);
+  $("nt-next").onclick=()=>go("s1_choice")};
+N.s1_choice={bg:"title",dilemma:true,text:"Around you, people are walking past the shelf as if nothing had happened. The first bell rings in a few minutes. What do you do?",choices:[
+  {label:"Take a photo and post it: “Our school is BANNING books!”",go:"s1_post",fx:{att:2,tru:-1,flag:"posted"}},
+  {label:"Go to the desk and ask Ms. Okafor, the librarian, what happened.",go:"s1_ask",fx:{tru:1,flag:"asked"}},
+  {label:"Go to class. Somebody is probably just reorganising the shelves.",go:"s1_leave"}]};
+N.s1_post={bg:hall,text:["You post the photo before you have even left the library. By lunch, your story has 200 views and a long row of angry emojis.","Then Priya Shah, the captain of the debate club, answers. In public."],next:"s1_post2"};
+N.s1_post2={bg:hall,char:"priya_neutral",side:"right",who:"Priya Shah",msg:true,via:"New comment on your post",text:"They're “under review”, not banned. Maybe get your facts straight before you post? 🙄",next:"s1_post3"};
+N.s1_post3={bg:hall,text:"She is not wrong, and that annoys you more than the emoji. You don't actually know what happened. So after the last lesson you go back to the library to find out.",next:"s1_ok1"};
+N.s1_leave={bg:"classroom",char:"alvarez_neutral",side:"right",who:"Mr. Alvarez",text:"Before we start: I'm afraid there's a change of plan. I was told this morning that we can't use The Handmaid's Tale “until further notice”. No, I don't know why either. Put the books away, please, and open your notebooks.",next:"s1_leave2"};
+N.s1_leave2={bg:"classroom",text:"So it wasn't nothing. At lunch your phone buzzes. It's Dani Reyes, your best friend since sixth grade.",next:"s1_leave2b"};
+N.s1_leave2b={bg:hall,char:"dani_worried",side:"left",who:"Dani",msg:true,text:"They took my book. The one I told you about. It's on some LIST. Can you come to the library with me tomorrow morning??",next:"s1_leave3"};
+N.s1_leave3={bg:lib,text:"You have lost a day. On Tuesday you are in the library before the first bell. Dani is already there, standing in front of shelf A without a word.",fx:{day:1},next:"s1_ok1"};
+N.s1_ask={bg:lib,char:"okafor_neutral",side:"right",who:"Ms. Okafor",text:"So you noticed. Good. I've counted: thirty students have walked straight past that shelf this morning, and you're the first one to ask.",next:"s1_ok1"};
+N.s1_ok1={bg:lib,char:"okafor_worried",side:"right",who:"Ms. Okafor",text:["I've been the librarian here for eleven years, and I have never had an email like the one that arrived on Friday evening. Forty titles, to be off the shelves before Monday morning. No discussion.","Here. See for yourself. This is the list."],next:"s1_list"};
+N.s1_list=()=>{setScene(lib,"okafor_worried","right");
+  const shown=[["The Handmaid's Tale","Margaret Atwood: a dystopia in which women lose their rights"],["The Bluest Eye","Toni Morrison: a Black girl growing up in Ohio in the 1940s"],["Gender Queer","Maia Kobabe: a graphic memoir about growing up nonbinary"],["All Boys Aren't Blue","George M. Johnson: a memoir about growing up Black and queer"],["I Am Malala","Malala Yousafzai: a girl who fought for girls' right to go to school"],["Rosa Sits Down","a picture book about Rosa Parks"],["Four Seats at the Counter","the Greensboro sit-ins of 1960"],["The Children Who Marched","the Birmingham children's march of 1963"]];
+  let li=shown.map(t=>`<li><b>${esc(t[0])}</b> · ${esc(t[1])}</li>`).join("");for(let i=9;i<=14;i++)li+=`<li class="dim">${i}. ………………………</li>`;
+  sheet(`<span class="eyebrow">Larkin Falls School Board</span><h2>Titles removed pending review</h2><ol class="list">${li}</ol><p>${rich("{{f451|… and 26 more.}}")}</p><div class="row"><span></span><button class="btn" id="l-next" type="button">Next</button></div>`);
+  $("l-next").onclick=()=>go("s1_pattern");
+};
+N.s1_ok2={bg:lib,char:"okafor_worried",side:"right",who:"Ms. Okafor",text:["We have rules. If someone wants to [[challenge]] a book, they fill in a [[complaint form]], a [[committee]] of teachers and parents reads the whole book, and it stays on the shelf until they have decided.","None of that happened. And look: one form. One parent, one book. So where do the other 39 come from?"],fx:{flag:"list"},next:"s1_ok2b"};
+N.s1_ok2b={bg:lib,char:"okafor_neutral",side:"right",who:"Ms. Okafor",text:"The board says the books are only “under review”. At its next meeting it will vote on whether to remove them for good. That meeting is in three weeks. Fifteen school days, if you want to count.",next:"o1"};
+N.s1_dani0={bg:lib,text:()=>S.flags.asked||S.flags.posted?"The library door bangs open. Dani Reyes, your best friend since sixth grade, walks straight to shelf A without saying hello, and stops.":"Dani has not moved from shelf A the whole time. Now it all comes out.",next:"s1_dani"};
+N.s1_dani={bg:lib,char:"dani_angry",side:"left",who:"Dani",text:["Gender Queer. It's gone too. Do you know what that book is? Someone who grew up feeling exactly like me sat down and drew it all, page by page, so that kids like me wouldn't think they were the only one.","I read it four times when I was thirteen. And now somebody I've never even met has decided that nobody at this school should. And this is happening everywhere, isn't it? All over the country!"],fx:{sup:1,flag:"dani"},next:"s1_ok3"};
+N.s1_ok3={bg:lib,char:"okafor_neutral",side:"right",who:"Ms. Okafor",text:"Is it? I would want to be sure before I said that to anyone. Come back tomorrow before school, both of you. I'll have the numbers ready.",next:()=>{S.day+=1;snap("s2_0");return "s2_0"}};
+
+/* Scene 2: the numbers */
+N.s2_0={bg:lib,text:"The next morning, 7:30 a.m. The library is still half dark. Ms. Okafor has pulled two chairs up to her desk and turned her laptop towards you and Dani.",next:"s2_q1"};
+N.s2_q1=()=>gapq({id:"s2_q1",bg:lib,pre:`<span class="eyebrow">Step 1 · Describe the development</span><p>“An organisation called PEN America counts every case in which a US public school takes a book away from its students. Describe what you see.”</p>${penChart()}`,
+  q:"Complete the description: tap a phrase, and it goes into the next gap. Tap a gap to empty it.",
+  parts:["Between 2021–22 and 2023–24, the number of school book bans ",0,". In 2024–25 it ",1,", but in 2025–26 it ",2," of almost 12,000."],
+  answers:["rose sharply","fell","reached a record high"],bank:["rose sharply","fell","reached a record high","remained stable","reached its lowest point","doubled exactly"],
+  fb:"Up, down, then a new record: with “rose sharply”, “fell” and “reached a record high” you can describe almost any chart.",next:"s2_q2"});
+N.s2_q2=()=>typeq({id:"s2_q2",bg:lib,mode:"decimal",pre:`<span class="eyebrow">Step 2 · Compare two values</span>${penChart()}`,
+  q:"The number for 2025–26 is about how many times as high as the number for 2021–22? Use the calculator on your tablet.",unit:"times as high",
+  accept:v=>{if(/\bfive\b/i.test(v))return true;const m=v.replace(",",".").match(/\d+(\.\d+)?/);return m&&+m[0]>=4.5&&+m[0]<=5},
+  fb:"11,982 ÷ 2,532 ≈ 4.7. The number is almost five times as high. In a text you can write: “it rose almost fivefold”.",next:"s2_where"});
+N.s2_where={bg:lib,char:"okafor_neutral",side:"right",who:"Ms. Okafor",text:["But ask one more question: where? In 2025–26, about 95% of these cases came from just two states, Texas and Florida.","So “everywhere” is too strong, Dani. But it is growing fast, and now it has reached Larkin Falls."],next:"s2_brenner"};
+N.s2_brenner=()=>{setScene(lib,"okafor_neutral","right");
+  sheet(`<div class="np-head"><span>The Larkin Falls Gazette</span><span>Tuesday edition</span></div>
+    <h2>Board chair: “Nothing has been banned”</h2>
+    <div class="np-body"><figure><img src="assets/brenner_stern.webp" alt="Portrait of Mr. Brenner"><figcaption>Dale Brenner, chair of the school board</figcaption></figure>
+    <div><p>LARKIN FALLS. The chair of the school board, Dale Brenner, has rejected criticism of the removal of forty titles from the high school library.</p>
+    <p>“Nothing has been banned in Larkin Falls,” Brenner told the Gazette on Monday. “These books are under review. That is all.”</p>
+    <p>He also questioned national statistics on the subject. “Those numbers are ${rich("[[inflated]]")}. A book under review is not a banned book.”</p>
+    <p class="src">${rich("{{ad|Classifieds, page 7}}")}</p></div></div>
+    <div class="row"><span></span><button class="btn" id="np-next" type="button">Next</button></div>`,"newspaper");
+  panel.firstChild.insertAdjacentHTML("beforebegin",`<p class="over">Ms. Okafor pushes this morning's local paper across the desk.</p>`);
+  $("np-next").onclick=()=>go("o2")};
+N.s2_q3=()=>quiz({id:"s2_q3",bg:lib,pre:`<span class="eyebrow">Step 3 · Ask what the numbers count</span><p>Is Mr. Brenner right? PEN America counts a ban whenever students lose ${rich("[[access]]")} to a book: ${rich("[[removed]]")} or ${rich("[[restricted]]")}, for a few weeks or for ever. A book that stays on the shelf during a review is not counted.</p>`,
+  q:"Which of these three cases would PEN America NOT count as a ban?",
+  opts:["A parent complains, and the novel stays on the shelf while a committee reads it.","A novel is moved to a locked cupboard, and students need a parent's signature to borrow it.","A principal takes a novel off the shelves for two months and then quietly puts it back."],
+  fb:"Only in the first case do students keep access the whole time. So Larkin Falls counts as a ban: the books were taken away before any review. But “banned for ever” would be wrong too. Mr. Brenner has half a point.",next:"s2_phrase"});
+N.s2_phrase={bg:lib,char:"dani_neutral",side:"left",dilemma:true,who:"Dani",text:"Okay. People are going to ask us about this, and we'll have about one sentence before they stop listening. What do we say?",choices:[
+  {label:"“12,000 books were banned for ever last year.”",go:"s2_phr_b",do:()=>S.facts.push({kind:"exa",text:"“12,000 books were banned for ever last year.”"})},
+  {label:"“In nearly 12,000 cases last school year, students lost access to a book, at least for a time.”",go:"s2_phr_a",do:()=>S.facts.push({kind:"acc",text:"In nearly 12,000 cases in 2025–26, US students lost access to a book, at least for a time (PEN America)."})},
+  {label:"“Nobody really knows the numbers.”",go:"s2_phr_c"}]};
+N.s2_phr_a={bg:lib,char:"okafor_neutral",side:"right",who:"Ms. Okafor",text:"Good. It's longer, but nobody can correct you in public. That is a fact card now: you'll find it under “My notes”.",next:"s2_q5"};
+N.s2_phr_b={bg:lib,char:"okafor_worried",side:"right",who:"Ms. Okafor",text:"Easy to remember. But “for ever” is not what the numbers say, and somebody on that board will know it. It's on your card now.",next:"s2_q5"};
+N.s2_phr_c={bg:lib,char:"dani_angry",side:"left",who:"Dani",text:"But we DO know them! We've just spent twenty minutes looking at them! … Fine. No numbers, then.",next:"s2_q5"};
+N.s2_q5=()=>quiz({id:"s2_q5",bg:lib,pre:`<span class="eyebrow">Step 4 · Who is behind it?</span><p>“One more chart before class. People say worried parents are behind all this. The American Library Association checked who actually starts these attempts.”</p>${alaChart()}`,
+  q:"Which conclusion does this chart support?",
+  opts:["Most attempts to remove books do not start with an individual parent","Most parents do not care what their children read","Pressure groups are the largest single source of attempts to remove books"],
+  fb:"Boards, officials and pressure groups started 92% of the attempts, parents and library users only 4%. But the chart only shows who started them. It says nothing about what parents think, and the largest group is boards and administrators, not pressure groups.",
+  onAnswer:ok=>{if(ok)S.facts.push({kind:"acc",text:"In 2025, parents and library users started only about 4% of attempts to remove books. Boards, officials and pressure groups started 92% (American Library Association)."})},next:"s2_39"});
+N.s2_39={bg:lib,char:"okafor_worried",side:"right",who:"Ms. Okafor",text:["That explains our single form: one parent, one book. The other 39 titles came as a ready-made list, in an email from an organisation I had never heard of.","Across the country, about four in ten challenged titles in 2025 were about LGBTQ+ people or people of colour."],fx:{flag:"knows39"},next:"s2_post0"};
+N.s2_books={bg:lib,char:"okafor_neutral",side:"right",who:"Ms. Okafor",text:"The forty books are in boxes in my office. But nobody can tell me what to do with my own copies. Take two home this week, and choose well.",next:"s2_pick"};
+N.s2_pick=()=>{
+  setScene(lib);
+  const left=2-S.books.length;
+  const el=sheet(`<span class="eyebrow">Ms. Okafor's own copies</span><h2>${left>0?`Choose ${left===2?"two books":"one more book"} to read`:"You have read two books"}</h2>
+    <div class="cards">${Object.entries(BOOKS).map(([k,b])=>`<button class="card book${S.books.includes(k)?" done":""}" type="button" data-k="${k}" ${S.books.includes(k)||left<=0?"disabled":""}><b>${esc(b.title)}</b><span>${esc(b.by)}</span>${S.books.includes(k)?"<span>Read</span>":""}</button>`).join("")}</div>
+    <div class="row"><span></span><button class="btn" id="bk-next" type="button" ${left>0?"disabled":""}>Next</button></div>`);
+  el.querySelectorAll(".card").forEach(b=>b.onclick=()=>{S.cur=b.dataset.k;go("s2_read")});
+  $("bk-next").onclick=()=>{snap("s3_a");go("s3_a")};
+};
+N.s2_read=()=>{
+  const b=BOOKS[S.cur];setScene(lib);
+  sheet(`<span class="eyebrow">${esc(b.place)}</span><h2>${esc(b.title)}</h2>
+    <figure class="photo${S.cur==="hand"||S.cur==="rosa"?" tall":""}"><img src="assets/${b.img}.webp" alt="${esc(b.cap)}"><figcaption>${esc(b.cap)} <span>${esc(b.credit)}</span></figcaption></figure>
+    ${paras(b.text)}<div class="row"><span></span><button class="btn" id="rd-next" type="button">I have read it</button></div>`);
+  $("rd-next").onclick=()=>go("s2_bookq");
+};
+N.s2_bookq=()=>{const k=S.cur,b=BOOKS[k];if(!S.books.includes(k))S.books.push(k);
+  quiz({id:"book_"+k,bg:lib,pre:`<span class="eyebrow">${esc(b.title)}</span>`,q:b.q,opts:b.opts,fb:b.fb,next:"s2_pick"})};
+
+/* Scene 3: who is with you? */
+N.s3_a={bg:hall,text:["So far your campaign consists of two students and a librarian who may not say anything in public.","You have time for two proper conversations before the weekend. Whose side of the story do you want to hear?"],do:()=>{S.day+=1},next:"s3_pick"};
+const TALKS={dani:["Dani Reyes","Your best friend. Furious, and ready to do something today."],priya:["Priya Shah","Captain of the debate club. Cautious by nature, but its 22 members listen to her."],alvarez:["Mr. Alvarez","Your English teacher. He can't take sides in public, but he knows the rules."],hartley:["Mrs. Hartley","The parent who filled in the one complaint form. You have never spoken to her."]};
+N.s3_pick=()=>{
+  setScene(hall);drawHud();
+  const left=2-S.talks.length;
+  if(left<=0){go("s3_meme");return}
+  const el=sheet(`<span class="eyebrow">Before the weekend</span><h2>${left===2?"Choose your first conversation":"Choose your second conversation"}</h2>
+    <p>Say one reason out loud before you tap.</p>
+    <div class="cards">${Object.entries(TALKS).map(([k,t])=>`<button class="card${S.talks.includes(k)?" done":""}" type="button" data-k="${k}" ${S.talks.includes(k)?"disabled":""}><b>${esc(t[0])}</b><span>${esc(t[1])}</span></button>`).join("")}</div>`);
+  el.querySelectorAll(".card").forEach(b=>b.onclick=()=>{S.talks.push(b.dataset.k);S.day+=1;go("t_"+b.dataset.k+"1")});
+};
+/* Dani */
+N.t_dani1={bg:hall,text:"You find Dani after the last lesson, sitting on the floor by the lockers with a {{sketch|sketchbook}}, drawing nothing.",next:"t_dani1b"};
+N.t_dani1b={bg:hall,char:"dani_worried",side:"left",who:"Dani",text:["I told my mom about the book last night. You know what she said? “Maybe it's better not to make a [[fuss]].” A fuss.","I'm not angry at her. She's scared for me, that's all. But I've been not making a fuss since I was thirteen, and look where that got us. An empty shelf."],next:"t_dani2"};
+N.t_dani2={bg:hall,char:"dani_angry",side:"left",who:"Dani",dilemma:true,text:"I want to do something people can SEE. A [[walkout]]. Tomorrow, third lesson, everybody just gets up and leaves. Are you in?",choices:[
+  {label:"“I'm in. Tomorrow.”",go:"t_dani3a",fx:{sup:1,flag:["dani","promisedWalkout"]}},
+  {label:"“I'm in, but not tomorrow. Right now we would be twelve people on a lawn.”",go:"t_dani3b",fx:{sup:1,flag:"dani"}}]};
+N.t_dani3a={bg:hall,char:"dani_happy",side:"left",who:"Dani",text:"YES. I knew I could count on you. I'll start telling people tonight. Okay, maybe not tomorrow-tomorrow. But soon. We'll plan it on Monday.",next:"t_daniq"};
+N.t_dani3b={bg:hall,char:"dani_worried",side:"left",who:"Dani",text:"…Twelve is more than zero. But okay, I hear you. Then go and find me more people. I'm not going to wait for ever.",next:"t_daniq"};
+/* Priya */
+N.t_priya1={bg:hall,text:"Priya Shah is pinning the debate club's schedule to the noticeboard, perfectly straight. She sees you coming and does not look surprised.",next:"t_priya1b"};
+N.t_priya1b={bg:hall,char:"priya_neutral",side:"right",who:"Priya",text:()=>[S.flags.posted?"I saw your post. Loud, and half wrong. But I checked afterwards, and the list is real. Forty titles. I didn't believe it at first.":"I heard about the list, and I didn't believe it. So I checked. Forty titles. It's real.","Listen. The debate club has 22 members, and most of them will come if I ask. We're not loud. But we are very good at making people listen."],next:"t_priya2"};
+N.t_priya2={bg:hall,char:"priya_worried",side:"right",who:"Priya",dilemma:true,text:"There's one condition, and I'm serious about it. Nobody gets [[suspended]]. I'm applying for a [[scholarship]] this year. One line on my record, and four years of work are gone. Can you promise me that?",choices:[
+  {label:"“Promise. We won't do anything that breaks school rules.”",go:"t_priya3a",fx:{sup:2,flag:["priya","priyaDeal"]}},
+  {label:"“I can't promise that. I don't know yet what this is going to take.”",go:"t_priya3b",fx:{sup:1,flag:"priya"}}]};
+N.t_priya3a={bg:hall,char:"priya_neutral",side:"right",who:"Priya",text:"Then you have the debate club. I'll talk to them on Thursday. And send me that list: if we're going to argue about forty books, somebody should know what's in them.",next:"t_priyaq"};
+N.t_priya3b={bg:hall,char:"priya_worried",side:"right",who:"Priya",text:"That's honest, at least. All right: I'm in for now. But the moment it gets risky, I'm out, and the club goes with me. I need you to know that.",next:"t_priyaq"};
+N.t_daniq=()=>quiz({id:"t_dani",bg:hall,char:"dani_worried",side:"left",
+  q:"Why does Dani's mother tell Dani not to make a fuss?",
+  opts:["She is afraid that Dani will get hurt","She agrees with the board","She thinks the book is not important enough"],
+  fb:"Dani says it directly: “She's scared for me, that's all.” Her mother is not against Dani or the book. Many people who stay quiet are not against you. They are afraid.",next:"s3_pick"});
+N.t_priyaq=()=>quiz({id:"t_priya",bg:hall,char:"priya_neutral",side:"right",
+  q:"What does Priya say the debate club can offer your campaign?",
+  opts:["They know how to make people listen without shouting","They are the biggest and most popular club in the whole school","Its members are allowed to vote at the board meeting"],
+  fb:"“We're not loud. But we are very good at making people listen.” Priya is not offering numbers. She is offering a way of arguing that adults take seriously.",next:"s3_pick"});
+/* Alvarez */
+N.t_alvarez1={bg:"classroom",text:"You catch Mr. Alvarez in his classroom after the last lesson, wiping the board. He closes the door before he answers.",next:"t_alvarez1b"};
+N.t_alvarez1b={bg:"classroom",char:"alvarez_neutral",side:"right",who:"Mr. Alvarez",text:["Officially, I can't take sides. Unofficially: board meetings are public, and anyone, students included, may speak for two minutes. It's called [[public comment]].","And in 1969 the Supreme Court decided the case of Mary Beth Tinker, thirteen, who had been suspended for wearing a black armband against the Vietnam War: students keep their free speech at school, as long as they don't [[disrupt]] lessons."],next:"t_alvarez3"};
+N.t_alvarez3=()=>quiz({id:"t_alvarez",bg:"classroom",char:"alvarez_encouraging",side:"right",
+  q:"Think about what Mr. Alvarez has just told you. Which of these protests is the school most clearly allowed to punish?",
+  opts:["Leaving the classroom together in the middle of third lesson","Wearing a T-shirt with a slogan about the books to class","Sitting in the hallway and reading silently before the first bell"],
+  fb:"A T-shirt is like Mary Beth Tinker's armband: it says something, but the lesson goes on. Reading before the bell disturbs no lesson either. Leaving in the middle of class does. Remember this difference when you plan your next step.",
+  onAnswer:()=>{S.flags.publicComment=true;S.flags.walkin=true},next:"s3_pick"});
+/* Hartley */
+N.t_hartley1={bg:"front",text:"Ms. Okafor would not tell you the name on the complaint form. She didn't have to: in a town this size, everybody knows. After school you walk over to the Hartleys' house on Maple Street and ring the bell before you can change your mind.",next:"t_hartley1b"};
+N.t_hartley1b={bg:"kitchen",text:"You expect Mrs. Hartley to close the door in your face. Instead she looks at you for a long moment and says: “You'd better come in. I'll make tea.”",next:"t_hartley2"};
+N.t_hartley2={bg:"kitchen",char:"hartley_worried",side:"right",who:"Mrs. Hartley",text:["Look, I'm not some kind of [[crusader]]. My daughter is fourteen. A few weeks ago she came home with a novel from your library and left it right here on this table.","I picked it up and opened it somewhere in the middle. And there was a girl, about her age, being assaulted. In detail. I just stood here. Nobody had told me. Nobody had asked me."],next:"t_hartley2b"};
+N.t_hartley2b={bg:"kitchen",char:"hartley_worried",side:"right",who:"Mrs. Hartley",dilemma:true,text:"So yes. I went to the school office and I filled in their form. I'd do it again. What would you have done?",choices:[
+  {label:"“For that one book? Because forty have been taken away.”",go:"t_hartley3a",fx:{tru:2}},
+  {label:"“That scene is in the book for a reason. It's not there for fun.”",go:"t_hartley3b",fx:{tru:1}}]};
+N.t_hartley3a={bg:"kitchen",char:"hartley_neutral",side:"right",who:"Mrs. Hartley",text:["Forty? No. I wrote down one title. I have never seen a list. … Forty?","I am not against these authors. I'm not against you. I want to have a say in what my own child is handed at fourteen. Is that really so unreasonable?"],next:"t_hartley4"};
+N.t_hartley3b={bg:"kitchen",char:"hartley_worried",side:"right",who:"Mrs. Hartley",text:["I'm sure it is. I would still like to be asked before she reads it. She is fourteen.","And what do you mean, “the books”? I wrote down one title. One. I want a say in what my own child is handed. That is all I ever asked for."],next:"t_hartley4"};
+N.t_hartley4=()=>quiz({id:"t_hartley",bg:"kitchen",char:"hartley_neutral",side:"right",
+  q:"Listen to what Mrs. Hartley actually said. Which of these solutions would probably satisfy her?",
+  opts:["Parents can tell the library which titles their own child should not borrow","All forty titles are removed for every student under sixteen, at least for now","The librarian needs the board's permission before she buys any new book"],
+  fb:"She wants to decide for her own daughter. She never asked to decide for every family, and she did not know about the other 39 titles. That makes her a very different opponent from the people who sent the list.",
+  onAnswer:()=>{S.flags.hartleyMet=true},next:"s3_pick"});
+/* the meme and Caleb */
+N.s3_meme=()=>go(S.talks.includes("hartley")?"s3_meme_met":"s3_meme_q");
+N.s3_meme_met={bg:hall,char:"dani_happy",side:"left",who:"Dani",text:"Have you seen this? Somebody made a [[meme]] of Mrs. Hartley. “The book-ban mom.” It's brutal. Everyone's sharing it. … Why are you looking at me like that?",next:"s3_meme_met2"};
+N.s3_meme_met2={bg:hall,text:"You tell Dani about the tea, the one form and the one title. Dani listens, looks at the phone for a while, and deletes the meme without a word.",next:"s3_caleb0"};
+N.s3_meme_q={bg:hall,char:"dani_happy",side:"left",who:"Dani",dilemma:true,text:"Have you seen this? Somebody made a [[meme]] of Mrs. Hartley, the mother who filled in the form. “The book-ban mom.” It's brutal. Everyone's sharing it. Are we?",choices:[
+  {label:"“Share it. She started all this.”",go:"s3_meme_y",fx:{att:1,tru:-2,flag:"mocked"}},
+  {label:"“No. We don't even know her side of the story.”",go:"s3_caleb0"}]};
+N.s3_meme_y={bg:hall,text:"By evening the meme has 400 likes. On Friday you hear that Mrs. Hartley has seen it, that her daughter came home from school in tears, and that twenty parents have promised to come to the board meeting with her.",next:"s3_caleb0"};
+N.s3_caleb0={bg:hall,text:"On Friday, Caleb Moore from the baseball team stops you at your locker. You have known him since kindergarten and have hardly spoken to him in years.",next:"s3_caleb"};
+N.s3_caleb={bg:hall,char:"caleb_defensive",side:"right",who:"Caleb",dilemma:true,text:"Hey. I heard what you and Dani are planning. Honestly? I wouldn't want my little sister reading that scene either. She's twelve. So tell me: why does that make me a [[bigot]]?",choices:[
+  {label:"“If you have to ask, you already know the answer.”",go:"s3_caleb_a",fx:{sup:-1,flag:"calebRude"}},
+  {label:"“It doesn't. Your family decides for your sister. The question is whether one family gets to decide for all 900 of us.”",go:"s3_caleb_b",fx:{tru:1,flag:"calebFair"}}]};
+N.s3_caleb_a={bg:hall,char:"caleb_defensive",side:"right",who:"Caleb",text:"Wow. Okay. Good talk. I'll let the team know how open-minded you all are.",next:"o3"};
+N.s3_caleb_b={bg:hall,char:"caleb_neutral",side:"right",who:"Caleb",text:"…Huh. Okay. That's actually fair. I'm not joining anything, just so you know. But I'll stop telling people you've lost your minds.",next:"o3"};
+N.s3_end=()=>{
+  drawHud();setScene(hall);
+  const said=[];if(S.flags.dani)said.push("Dani is with you.");
+  if(S.flags.priyaDeal)said.push("Priya brings the debate club, as long as nobody risks a suspension.");else if(S.flags.priya)said.push("Priya is in for now.");
+  if(S.flags.walkin)said.push("You know about public comment and about what a school may punish.");
+  if(S.flags.hartleyMet)said.push("Mrs. Hartley has told you her side.");
+  if(S.flags.mocked)said.push("Mrs. Hartley is bringing twenty parents to the meeting.");
+  if(S.flags.promisedWalkout)said.push("You have promised Dani a walkout.");
+  sheet(`<span class="eyebrow">End of chapter 1 · Day ${S.day} of 15</span><h2>${esc(S.team?S.team+": you":"You")} know what happened. Now you have to act.</h2>
+    <p>${esc(said.join(" "))}</p>
+    <p><b>Supporters ${S.sup} · Attention ${S.att} · Trust ${S.tru}</b><br>Stars: ${S.stars} of ${S.asked} questions right at the first try.</p>
+    <p>Your fact cards and books are under “My notes”. Chapter 2: your move, the backlash, and two minutes at the microphone.</p>
+    <div class="row"><button class="btn ghost" id="e-again" type="button">Play chapter 1 again</button><button class="btn" id="e-cont" type="button">Continue with chapter 2</button></div>`);
+  $("e-cont").onclick=()=>go("ch2");
+  $("e-again").onclick=()=>{const a=S.names,tn=S.tname;wipe();S=fresh();S.tname=tn;S.pid=Date.now().toString(36)+Math.random().toString(36).slice(2,8);setNames(a[0],a[1]);go("s1_a")};
+};
+/* ================= Chapter 2: your move, the backlash, the meeting ================= */
+const ACTS={
+  readin:["A read-in","Before school, you sit outside the library and read the removed books in silence."],
+  walkout:["A walkout","During third lesson, everybody stands up and leaves the building together."],
+  club:["A banned-book club","Every week you read the forty books together at the public library."],
+  petition:["A petition","You collect signatures from students, parents and neighbours."],
+  public:["Going public","A letter to the local paper, and students reading from the books online."]};
+const understood=k=>S.books.includes(k)&&S.answered["book_"+k];
+const afterAct=()=>S.acts.length>=2?"c2_promise":"c2_theo";
+const VISIBLE=["readin","walkout","public"];
+
+N.c2_start={bg:"front",text:"Monday of the second week. Ten school days are left. You meet at the picnic tables in front of the school: time to stop finding out and start doing something.",
+  do:()=>{S.day=Math.max(S.day+1,6);S.acts=[];snap("o4")},next:"o4"};
+N.c2_pick=()=>{
+  setScene("front");drawHud();
+  const first=S.acts.length===0;
+  const tips=S.books.filter(understood).map(b=>`<li><b>${esc(BOOKS[b].title)}:</b> ${esc(BOOKS[b].method)}</li>`).join("");
+  const el=sheet(`<span class="eyebrow">${first?"Your first step":"Your second step"} · Supporters ${S.sup} · Attention ${S.att} · Trust ${S.tru}</span>
+    <h2>${first?"What do you do first?":"What do you do next?"}</h2>
+    <p>${first?"You have time for two steps before the meeting, and the order matters.":"People have noticed you now. That changes what your next step can do."} Say one reason out loud before you tap.</p>
+    <div class="cards">${Object.entries(ACTS).map(([k,a])=>`<button class="card" type="button" data-k="${k}" ${S.acts.includes(k)?"disabled":""}><b>${esc(a[0])}</b><span>${esc(a[1])}</span>${S.acts.includes(k)?"<span>Done</span>":""}</button>`).join("")}</div>
+    ${tips?`<h3>From your reading</h3><ul class="tips">${tips}</ul>`:""}`);
+  el.querySelectorAll(".card").forEach(b=>b.onclick=()=>{const k=b.dataset.k;
+    if(k==="walkout"&&S.sup<4&&understood("birm")){go("a_walkout_warn");return}
+    S.acts.push(k);S.day=Math.min(12,S.day+(k==="club"?3:2));go("a_"+k)});
+};
+/* read-in */
+N.a_readin={bg:"readin",text:()=>["Wednesday, 7:20 a.m. You were afraid that nobody would come.","But there they are, sitting along the wall outside the library with their backs against the lockers, each with a book: "+(S.sup>=4?"more than thirty students":"eleven students")+". Nobody chants. Nobody blocks the door. The only sound is pages turning."],fx:{sup:2,att:2},next:()=>understood("greens")?"a_readin_g":"a_readin_m"};
+N.a_readin_g={bg:"readin",text:"You remember Four Seats at the Counter: stay calm, and come back every day. So you do. Thursday. Friday. Each morning the row along the wall is a little longer, and each morning a few more teachers slow down as they pass.",fx:{att:1},next:"a_readin_m"};
+N.a_readin_m={bg:hall,char:"morgan",side:"right",who:"Dr. Morgan, the principal",text:"Good morning. I assume you are all aware that this is a school, and not a waiting room.",next:()=>S.flags.walkin?"a_readin_m1":"a_readin_m2"};
+N.a_readin_m1={bg:hall,char:"morgan",side:"right",text:"You answer that it is twenty past seven, that no lesson is being disturbed, and that the Supreme Court settled this question in 1969. Dr. Morgan looks at you for a long moment. “Be in class when the bell rings,” she says, and walks on.",fx:{tru:1},next:"a_readin_jo"};
+N.a_readin_m2={bg:hall,char:"morgan",side:"right",text:"You don't know what to answer. Are you even allowed to sit here? “Be gone by the first bell,” says Dr. Morgan. “And don't make me come back.”",next:"a_readin_jo"};
+N.a_readin_jo={bg:hall,char:"jo",side:"left",who:"Jo Castellano",text:"Jo Castellano, Larkin Falls Gazette. I've been standing on those stairs for ten minutes. Thirty teenagers, and nobody is looking at a phone. That's quite a picture. Who do I talk to?",next:afterAct};
+/* walkout */
+N.a_walkout_warn={bg:"front",dilemma:true,text:["You think of The Children Who Marched. That walkout worked because there were more than a thousand of them.","You count the people you can really rely on. It does not take long."],choices:[
+  {label:"Go ahead anyway. Somebody has to start.",go:"a_walkout",do:()=>{S.acts.push("walkout");S.day=Math.min(12,S.day+2)}},
+  {label:"Not yet. Choose a different step first.",go:"c2_pick"}]};
+N.a_walkout=()=>go(S.sup>=4?"a_walk_big":"a_walk_small");
+N.a_walk_big={bg:"big",text:["Thursday, 10 a.m. Chairs scrape in one classroom after another.","By the time you reach the lawn there are more than a hundred and fifty students behind you. Teachers stand at the windows. Across the street, somebody is taking photos."],fx:{att:3,sup:1,flag:"walkedOut"},next:"a_walk_priya"};
+N.a_walk_small={bg:"small",text:["Thursday, 10 a.m. You stand up. Dani stands up. In the corridor you meet nine others.","On the lawn you are twelve people in front of a building full of faces at the windows. Somebody laughs. After twenty minutes it starts to feel very long. After forty, three people have gone back inside."],fx:{att:1,sup:-2,flag:"walkedOut"},next:"a_walk_priya"};
+N.a_walk_priya=()=>go(S.flags.priyaDeal?"a_walk_p1":S.flags.priya?"a_walk_p2":afterAct());
+N.a_walk_p1={bg:hall,char:"priya_worried",side:"right",who:"Priya",text:"You promised me. “Nothing that breaks school rules.” Your words. I told twenty-two people that they could trust you. Don't call me again.",fx:{sup:-2,tru:-1,flag:"priyaLeft"},next:afterAct};
+N.a_walk_p2={bg:hall,char:"priya_worried",side:"right",who:"Priya",text:"I told you: the moment it gets risky, I'm out. This is that moment. I'm sorry. I really am.",fx:{sup:-1,flag:"priyaLeft"},next:afterAct};
+/* club */
+N.a_club={bg:"club",text:["The public library on Main Street lets you have the big table by the window every Thursday. Seven people come to the first meeting.","You read the first chapter of The Bluest Eye aloud, taking turns. When the library closes, nobody wants to go home."],fx:{sup:2,tru:1},next:"a_club2"};
+N.a_club2={bg:"street",text:"A week later Mrs. Abernathy, who is eighty-one and lives on the corner of Maple Street, fills the little free library box in her front garden with titles from the list. She paints a sign for it: “Banned at the high school. Take one.” Something is taped inside the lid of the {{box|little box}}.",next:()=>understood("rosa")?"a_club3":afterAct()};
+N.a_club3={bg:"club",text:"Rosa Sits Down taught you what keeps a protest alive: organisation. You start a phone list, and two parents offer lifts home for the younger students. The next Thursday there are sixteen people at the table.",fx:{sup:1},next:afterAct};
+/* petition */
+N.a_petition=()=>go(S.acts.slice(0,-1).some(a=>VISIBLE.includes(a))?"a_pet_strong":"a_pet_weak");
+N.a_pet_strong={bg:"front",text:["People have seen you by now, and that changes everything. You don't have to explain what the petition is about.","After two days you have 900 signatures: students, but also parents, two shop owners from Main Street and the pastor of the Methodist church."],fx:{sup:2,tru:1},next:afterAct};
+N.a_pet_weak={bg:"front",text:["Most people you ask have not even noticed that the books are gone. You explain it again and again. After two days you have 300 signatures, nearly all of them from students.","You hand the folder to the board's secretary. She thanks you and puts it on a pile. In the Gazette, Mr. Brenner says that the board “takes note of the petition”."],fx:{sup:1},next:afterAct};
+/* going public */
+N.a_public={bg:hall,text:"Dani films in the hallway: every day a different student reads one page from a different removed book. Meanwhile you write a letter to the Larkin Falls Gazette.",fx:{flag:"wentPublic"},next:()=>S.facts.some(f=>f.kind==="exa")?"a_pub_exa":S.facts.some(f=>f.kind==="acc")?"a_pub_acc":"a_pub_none"};
+N.a_pub_acc={bg:hall,char:"jo",side:"left",who:"Jo Castellano",text:"Your letter is on page 2 tomorrow. I checked your figures, by the way. They're right, which I can't say about most letters I get. My headline: “Students ask: who chose the forty books?”",fx:{att:2,tru:1},next:()=>understood("malala")?"a_pub_m":afterAct()};
+N.a_pub_exa={bg:hall,text:"The Gazette prints your letter: “12,000 books were banned for ever last year.” Two days later it prints a correction, sent in by a member of the board: “These figures include temporary removals.” People remember the correction better than the letter.",fx:{att:2,tru:-1},next:()=>understood("malala")?"a_pub_m":afterAct()};
+N.a_pub_none={bg:hall,text:"The Gazette prints your letter, shortened, on page 6. It says that you are angry. It does not say much else: without a single number, there was not much to print.",fx:{att:2},next:()=>understood("malala")?"a_pub_m":afterAct()};
+N.a_pub_m={bg:hall,text:"You think of Malala: write and speak until people far away are listening. So Dani sends the videos to a regional radio station as well. On Friday they call back and ask for an interview.",fx:{att:1},next:afterAct};
+/* Theo joins, second step */
+N.c2_theo={bg:hall,char:"theo_neutral",side:"right",who:"Theo",text:["Theo Lang. We've never talked. I saw what you did, and I thought: finally somebody does something in this place.","My brother got suspended last year for a lot less than this. So I'm in. As long as we don't just stand around being nice to people."],fx:{sup:1,flag:"theo"},next:"c2_pick"};
+N.c2_promise=()=>go(S.flags.promisedWalkout&&!S.acts.includes("walkout")?"c2_promise1":"c2_toback");
+N.c2_toback=()=>{S.day=13;snap("c2_reg0");go("c2_reg0")};
+N.c2_promise1={bg:hall,char:"dani_angry",side:"left",who:"Dani",text:["Two steps. And neither of them was the walkout you promised me. I had already told people it was happening. I looked like an idiot.","I'm still here, obviously. But don't promise me things you don't mean. Not you."],fx:{sup:-1},next:"c2_toback"};
+/* the Gazette: reading task */
+/* Scene 5: backlash */
+N.c2_back=()=>go(S.flags.walkedOut?"b_deal0":S.flags.wentPublic?"b_pile0":"b_split0");
+N.b_deal0={bg:"office",text:"Two days before the meeting, a note is waiting for you at the front desk: Dr. Morgan's office, now. She does not ask you to sit down.",next:"b_deal"};
+N.b_deal={bg:"office",char:"morgan",side:"right",who:"Dr. Morgan",dilemma:true,text:["I have forty-one calls from parents on my desk and a [[superintendent]] who wants names. So here is my offer, and I will make it once.","The protests stop today. All of them. In return, nobody is suspended and nothing goes on anybody's record. Well?"],choices:[
+  {label:"“All right. We stop.”",go:"b_deal_a",do:()=>{S.back="b_deal_a"},fx:{sup:-2}},
+  {label:"“No. We're not doing anything wrong.”",go:"b_deal_b",do:()=>{S.back="b_deal_b"},fx:{att:2,sup:-1}},
+  {label:"“What if nobody misses a single minute of class? We meet before the first bell, where no lesson is disturbed.”",go:"b_deal_c",do:()=>{S.back="b_deal_c"},fx:{tru:1},if:()=>S.flags.walkin}]};
+N.b_deal_a={bg:hall,char:"dani_angry",side:"left",who:"Dani",text:"You said yes? Without asking any of us? People walked out of class for this. And now we just… stop, because she asked nicely?",next:"c2_meet0"};
+N.b_deal_b={bg:"office",char:"morgan",side:"right",who:"Dr. Morgan",text:()=>["Then you leave me no choice. Two days' suspension for you, for Dani Reyes and for Theo Lang, starting tomorrow. You may attend the board meeting. It is a public building.",S.flags.priya&&!S.flags.priyaLeft?"When Priya hears the word “suspension”, she takes her name off your list the same afternoon.":"By evening the whole town knows. Not everyone thinks it makes you look good."],do:()=>{if(S.flags.priya&&!S.flags.priyaLeft){S.flags.priyaLeft=true;fx({sup:-1})}},next:"c2_meet0"};
+N.b_deal_c={bg:"office",char:"morgan",side:"right",who:"Dr. Morgan",text:"A “walk-in”. Before the bell. Nobody misses class, nothing is disturbed. … I can defend that to the superintendent. I'm not sure I can defend it to myself, but I can defend it to him. Don't make me regret this.",next:"c2_meet0"};
+N.b_pile0={bg:hall,text:["An account with two million followers has shared Dani's videos, together with the name of the parent who filled in the form.","By the evening, strangers are writing to Mrs. Hartley. Some of the messages are [[vile]]. Somebody has posted a photo of her house."],next:"b_pile"};
+N.b_pile={bg:hall,char:"dani_worried",side:"left",who:"Dani",dilemma:true,text:"I didn't want this. But… it's the most attention we've ever had. Two million people! What do we do?",choices:[
+  {label:"Nothing. We didn't write those messages.",go:"b_pile_a",do:()=>{S.back="b_pile_a"},fx:{tru:-2}},
+  {label:"Post a statement: “Leave Mrs. Hartley alone. This is about forty books, not about one mother.”",go:"b_pile_b",do:()=>{S.back="b_pile_b"},fx:{tru:2}},
+  {label:"Delete the videos, all of them.",go:"b_pile_c",do:()=>{S.back="b_pile_c"},fx:{att:-2}}]};
+N.b_pile_a={bg:hall,text:"The messages go on for three days. In the Gazette, Mr. Brenner speaks of “a campaign of [[intimidation]] against a local family”. He does not have to mention your names. Everybody knows who he means.",next:"c2_meet0"};
+N.b_pile_b={bg:hall,char:"dani_angry",side:"left",who:"Dani",text:"We finally have the whole country watching, and you tell them to calm down? … No. Okay. You're right. I saw what they wrote to her. Post it.",do:()=>{S.flags.defended=true},next:"c2_meet0"};
+N.b_pile_c={bg:hall,text:"The videos are gone within the hour. So is most of the attention. The messages to Mrs. Hartley stop a day later, but nobody in town knows that you had anything to do with that.",next:"c2_meet0"};
+N.b_split0={bg:hall,text:"Two days before the meeting, Theo is waiting for you at your locker. He has clearly been thinking.",next:"b_split"};
+N.b_split={bg:hall,char:"theo_angry",side:"right",who:"Theo",dilemma:true,text:["On Thursday that Hartley woman is going to stand up and talk about “protecting children”. I say we don't let her.","The second she opens her mouth, we all start shouting. Fifty of us. Let's see how she likes not being heard."],choices:[
+  {label:"“Good. Let's do it.”",go:"b_split_a",do:()=>{S.back="b_split_a"},fx:{tru:-8}},
+  {label:"“No. But I need you for something else: collect statements from students who can't come on Thursday.”",go:"b_split_b",do:()=>{S.back="b_split_b"},fx:{sup:1,flag:"theoJob"}},
+  {label:"“No. And if that's your idea of a campaign, you should leave.”",go:"b_split_c",do:()=>{S.back="b_split_c"},fx:{sup:-1}}]};
+N.b_split_a={bg:hall,text:"",next:"c2_meet0"};
+N.b_split_b={bg:hall,char:"theo_neutral",side:"right",who:"Theo",text:"Statements. … Fine. That's actually harder to ignore than shouting, isn't it? Forty-three people have said they'll write something. I'll have them by Thursday.",next:"c2_meet0"};
+N.b_split_c={bg:hall,char:"theo_angry",side:"right",who:"Theo",text:"Suit yourself. Have fun being polite while they laugh at you. He takes two of his friends with him.",next:"c2_meet0"};
+/* Scene 6: the meeting */
+N.c2_meet0={bg:"meeting",text:["Thursday, 7 p.m. The district office has put out sixty folding chairs, and people are standing along the walls.","At the long table: five board members, {{lemon|five glasses of water}}, and one microphone facing them. Your hands are cold."],do:()=>{S.day=15;snap("c2_meet1")},next:"c2_meet1"};
+N.c2_meet1={bg:"meeting",text:()=>[S.flags.priya&&!S.flags.priyaLeft?"Priya made you [[rehearse]] your two minutes three times last night, with a stopwatch.":"You went through your two minutes alone, in front of the bathroom mirror.",
+  S.flags.calebFair?"In the back row you see Caleb with two friends from the baseball team. He does not wave. But when somebody behind him mutters something about “those kids”, he turns round and says: “Let them talk.”":"Caleb is sitting with the parents, arms crossed, half of the baseball team beside him."],
+  do:()=>{if(S.flags.priya&&!S.flags.priyaLeft)fx({tru:1})},next:"c2_rules"};
+N.c2_rules=()=>{setScene("meeting");
+  sheet(`<span class="eyebrow">On every chair lies a sheet of paper</span><div class="notice left"><p><b>Larkin Falls School Board · Rules for public comment</b></p>
+    <ol><li>Each speaker has two minutes.</li><li>Speakers address the board, not members of the audience.</li><li>Speakers may criticise decisions. Personal attacks on individuals are not permitted.</li><li>The chair may end the speaking time of anyone who breaks these rules.</li><li>Board members may ask the speaker questions.</li></ol></div>
+    <p>Rule 3 matters: you may attack a decision as hard as you like, but not a person.</p>
+    <div class="row"><span></span><button class="btn" id="ru-next" type="button">Next</button></div>`);
+  $("ru-next").onclick=()=>go("c2_hartley")};
+N.c2_hartley=()=>go(S.flags.mocked?"h_mocked":S.flags.hartleyMet?"h_met":"h_plain");
+N.h_mocked={bg:"meeting",char:"hartley_angry",side:"right",who:"Mrs. Hartley",text:"My daughter came home in tears because of a picture of me that these students were passing around. I asked about one book. If this is how the defenders of literature behave, take all forty.",next:"h_mocked2"};
+N.h_mocked2={bg:"meeting",text:"Twenty parents applaud loudly. Mr. Brenner does not stop them.",next:"c2_open"};
+N.h_met={bg:"meeting",char:"hartley_neutral",side:"right",who:"Mrs. Hartley",text:"I filled in a form about one book. I did not ask for forty. One of these students came to my kitchen and listened to me. I want a say in what my daughter reads, not in what theirs read.",next:"h_met2"};
+N.h_met2={bg:"meeting",text:"She sits down. For a moment the room is completely silent.",next:"c2_open"};
+N.h_plain={bg:"meeting",char:"hartley_worried",side:"right",who:"Mrs. Hartley",text:()=>[S.flags.defended?"Before I begin: some of these students told a great many strangers to leave my family alone this week. I noticed. Thank you.":"I will be brief.","My daughter is fourteen. No fourteen-year-old should read some of these scenes without a parent knowing. That is all."],next:"h_plain2"};
+N.h_plain2={bg:"meeting",text:"She does not mention the other thirty-nine titles. You realise that you have no idea what she actually wants.",next:"c2_open"};
+N.c2_open={bg:"meeting",char:"brenner_neutral",side:"left",who:"Mr. Brenner",dilemma:true,text:"Thank you. The next speaker is one of our students. You have two minutes.",choices:[
+  {label:"“You should all be ashamed of yourselves.”",go:"c2_build",fx:{tru:-1},do:()=>{S.flags.rude=true}},
+  {label:"“Thank you for letting me speak. I am here to ask this board to follow its own rules.”",go:"c2_build",fx:{tru:1}},
+  {label:"“I am speaking for myself and for forty-three students who could not be here tonight. I have their statements with me.”",go:"c2_build",fx:{sup:1,tru:1},if:()=>S.flags.theoJob}]};
+N.c2_corrected={bg:"meeting",text:"A board member raises her hand before you have finished the sentence. “For the record: those figures include temporary removals. Nothing has been banned for ever.” Somebody in the back laughs. You go on, but your voice is not as steady as before.",fx:{tru:-1},next:"c2_write"};
+N.c2_write=()=>{
+  setScene("meeting");
+  const ex=[];if(S.used&&S.used.length)ex.push("your fact card"+(S.used.length>1?"s":""));if(S.books.length)ex.push("an example from "+S.books.map(b=>BOOKS[b].title).join(" or "));
+  sheet(`<span class="eyebrow">Your two minutes · write your statement</span>
+    <div class="graded"><b>Graded task.</b> Your teacher will grade this text. Write it together and take your time. On the next screen you will save it and upload it to IServ.</div>
+    <h2>Should all forty books return to the shelves without any restrictions?</h2>
+    <p>Write your comment in 80 to 120 words. Give your opinion and support it with arguments.${ex.length?" You can use "+esc(ex.join(" and "))+".":""}</p>
+    ${S.build?`<div class="plan"><b>Your chain from the microphone</b> (the strong version; write it in your own words and add a second argument):${S.build.best.map(t=>`<p>→ ${esc(t)}</p>`).join("")}</div>`:""}
+    <textarea class="inp" id="para" rows="8" maxlength="1500"></textarea>
+    <div class="row"><span class="src" id="pcount">0 words</span><span></span></div>
+    <h3>Check your text before you go on</h3>
+    <div class="checks">${["My first sentence states my opinion clearly.","I give two arguments for my opinion.","One argument uses a fact, and the number is accurate.","One argument uses an example from a book or from the story.","I use linking words.","My last sentence sums up my position."].map((c,i)=>`<label><input type="checkbox" id="ck${i}"> ${esc(c)}</label>`).join("")}</div>
+    <div class="row"><span class="src" id="phint">You can go on when you have written at least 80 words.</span><button class="btn" id="p-next" type="button" disabled>Finish your statement</button></div>`);
+  const ta=$("para");ta.value=S.para||"";
+  const upd=()=>{const w=(ta.value.trim().match(/\S+/g)||[]).length;$("pcount").textContent=w+(w===1?" word":" words");$("p-next").disabled=w<80;S.para=ta.value;save()};
+  ta.oninput=upd;upd();
+  $("p-next").onclick=()=>{S.para=ta.value.trim();go("handin")};
+};
+N.c2_vote={bg:"meeting",char:"brenner_neutral",side:"left",text:["You hear your own last sentence come back from the loudspeakers on the wall. Then it is quiet.","Mr. Brenner looks left and right along the table. “We will now vote. All those in favour of returning the titles to the shelves, please raise your hand.”"],
+  next:()=>{endBadges();S.ending=(S.sup>=6&&S.att>=3&&S.tru>=(S.flags.mocked?7:5))?"win":(S.tru>=5&&S.sup>=4&&S.flags.hartleyMet&&!S.flags.mocked)?"comp":"stay";return "c2_tally"}};
+N.c2_tally=()=>{setScene("meeting");
+  const V={win:S.flags.mocked?[1,1,0,1,0]:[1,1,1,1,1],comp:[1,0,1,1,0],stay:[1,0,0,1,0]}[S.ending];
+  const names=["Board member","Board member","Board member","Board member","Mr. Brenner, chair"];
+  sheet(`<span class="eyebrow">Thursday, 7:42 p.m. · The vote</span><h2>Return the forty titles to the shelves?</h2>
+    <div class="seats">${names.map((n,i)=>`<div class="seat" id="seat${i}"><span class="v">✋</span><span class="vl">…</span><span class="who2">${esc(n)}</span></div>`).join("")}</div>
+    <p class="tally" id="tally" aria-live="polite">For 0 · Against 0</p>
+    <div class="row"><span></span><button class="btn" id="vt-next" type="button" hidden>Next</button></div>`);
+  let f=0,a=0,i=0;
+  const step=()=>{if(!$("seat"+i))return;const s=$("seat"+i),yes=V[i];s.classList.add(yes?"for":"against");s.querySelector(".v").textContent=yes?"✋":"✕";s.querySelector(".vl").textContent=yes?"For":"Against";
+    yes?f++:a++;$("tally").textContent="For "+f+" · Against "+a;i++;
+    if(i<5)setTimeout(step,REDUCE?0:750);else{$("vt-next").hidden=false}};
+  setTimeout(step,REDUCE?0:900);
+  $("vt-next").onclick=()=>go("e_"+S.ending)};
+N.e_win={bg:"shelf",confetti:true,text:()=>[S.flags.mocked?"Three hands. Two stay down. Mrs. Hartley and the parents around her get up and leave without a word. You have won the vote, and lost them.":"Four hands. Then, slowly, the fifth: Mr. Brenner's own.","“The [[motion]] is carried. The titles will be returned to the library, and any future complaint will go through the review committee, as our rules require.”"],next:"e_win2"};
+N.e_win2={bg:"shelf",char:"okafor_neutral",side:"right",text:"On Friday morning Ms. Okafor carries the boxes out of her office herself and will not let anyone help. When the last gap on shelf A is closed, she takes down the notice, folds it once and puts it in her cardigan pocket. “For my {{scrap|scrapbook}},” she says.",next:"o5"};
+N.e_comp={bg:"board",char:"hartley_neutral",side:"right",text:["Three hands to two. The forty books go back on the shelves on Monday.","There is one new rule: parents may give the library a list of titles that their own child should not borrow. Mrs. Hartley, in the second row, nods at every word."],next:"e_comp2"};
+N.e_comp2={bg:"board",char:"dani_worried",side:"left",who:"Dani",text:"So… we won? Did we? The books are back. But my mom could put Gender Queer on one of those lists tomorrow. For me. I honestly don't know what this is.",next:"o5"};
+N.e_stay={bg:"board",text:["Two hands. Then three against. “The [[motion]] fails. The titles remain removed.”","Dani is crying, and is furious about crying. Around you, people are putting on their coats as if a film had ended."],next:"e_stay2"};
+N.e_stay2={bg:"club",text:()=>["But the following Thursday, "+(S.att>=4?"sixty":"nineteen")+" people come to the public library on Main Street, and the big table by the window is not big enough any more.","Three of the five seats on the board are up for election next November. Somebody has already looked up how old you have to be to vote. Eighteen. Several of you will be."],next:"o5"};
+/* the real case */
+N.c2_reveal=()=>{setScene("title");
+  sheet(`<span class="eyebrow">Step out of the story</span><h2>This really happened</h2>
+    <p>Larkin Falls does not exist. But in 2020, the school board of Central York, Pennsylvania, banned about 300 books, articles and films, most of them by or about people of colour, among them a children's book about Rosa Parks and Malala Yousafzai's autobiography.</p>
+    <p>In August 2021, students began to protest in front of their high school every morning before lessons. On 20 September 2021 the board voted unanimously to lift the ban.</p>
+    <div class="two"><figure class="photo"><img src="assets/ph_sign.webp" alt="A protest sign: Teach real history, don't ban books"><figcaption>A protest against book bans in Atlanta, Georgia, in 2022. <span>Photo: John Ramspott, CC BY 2.0, cropped</span></figcaption></figure>
+    <figure class="photo"><img src="assets/ph_display.webp" alt="Library shelves crossed with yellow caution tape"><figcaption>A public library's own display of challenged and banned books. <span>Photo: Lansing Library, CC BY-NC-SA 2.0</span></figcaption></figure></div>
+    <div class="row"><span></span><button class="btn" id="rv-next" type="button">Next</button></div>`);
+  $("rv-next").onclick=()=>go("o6")};
+
+/* ---------- hand-in of the graded text (IServ) ---------- */
+function setNames(a,b){S.names=[a||"",b||""];S.team=S.names.filter(Boolean).join(" & ");save()}
+function wordCount(t){return (String(t||"").trim().match(/\S+/g)||[]).length}
+function gradedText(withResult){
+  const n=S.names.filter(Boolean),d=new Date();
+  const lines=["THE EMPTY SHELF · GRADED TEXT","Written by: "+(n.length?n.join(" and "):"(no names!)"),
+    "Date: "+String(d.getDate()).padStart(2,"0")+"."+String(d.getMonth()+1).padStart(2,"0")+"."+d.getFullYear(),
+    "Task: Should all forty books return to the shelves without any restrictions? Comment in 80 to 120 words.",
+    "Words: "+wordCount(S.para),"",S.para||""];
+  if(withResult&&S.ending)lines.push("","----------------------------------------","GAME RESULT (not graded)","",resultText());
+  return lines.join("\n");
+}
+function fileName(){const n=S.names.filter(Boolean).join(" & ")||"no names";return ("Empty Shelf - "+n).replace(/[\\\/:*?"<>|]+/g,"").slice(0,80)+".txt"}
+function handinHTML(final){
+  return `<div class="handin">
+    <span class="eyebrow">Graded task · hand in</span>
+    <${final?"h3":"h2"}>Hand in your statement</${final?"h3":"h2"}>
+    <p><b>Your teacher will grade this text. It only counts if you upload it to IServ.</b></p>
+    <div class="namefields"><label for="hn1">Name 1<input id="hn1" type="text" maxlength="40" autocomplete="off"></label>
+    <label for="hn2">Name 2 (your partner, if you wrote the text together)<input id="hn2" type="text" maxlength="40" autocomplete="off"></label></div>
+    <ol class="steps"><li>Check that both names are correct.</li>
+    <li>Tap <b>Save our text as a file</b>. If you cannot see that button, tap <b>Copy our text</b>.</li>
+    <li>Open IServ, go to the task for this lesson and upload the file, or paste the copied text there.</li></ol>
+    <div class="row" style="justify-content:flex-start"><button class="btn" id="h-save" type="button" hidden>Save our text as a file</button><button class="btn" id="h-copy" type="button">Copy our text</button></div>
+    <p class="src" id="h-msg" aria-live="polite"></p>
+    <details id="h-det"><summary>The buttons don't work?</summary><p>Select all the text in this box, copy it, and paste it into the IServ task or into a document that you upload.</p><textarea class="inp" id="h-raw" rows="6" readonly></textarea></details>
+    ${final?`<label class="confirm"><input type="checkbox" id="h-done"> We have uploaded our text to IServ.</label>`:""}
+  </div>`;
+}
+function wireHandin(final,onReady){
+  const n1=$("hn1"),n2=$("hn2");n1.value=S.names[0]||(S.team&&!S.names[0]?S.team:"");n2.value=S.names[1]||"";
+  const msg=t=>{$("h-msg").textContent=t};
+  const ok=()=>n1.value.trim().length>=2;
+  const refresh=()=>{setNames(n1.value.trim(),n2.value.trim());$("h-raw").value=gradedText(final);
+    $("h-save").disabled=!ok();$("h-copy").disabled=!ok();if(!ok())msg("Write at least one name first.");else if($("h-msg").textContent==="Write at least one name first.")msg("")};
+  n1.oninput=refresh;n2.oninput=refresh;refresh();
+  const done=how=>{S.flags.exported=true;save();if(onReady)onReady(how)};
+  $("h-copy").onclick=()=>{if(!ok())return;const t=gradedText(final);
+    const no=()=>{msg("Copying did not work. Open “The buttons don't work?” below and copy the text by hand.");$("h-det").open=true};
+    try{navigator.clipboard.writeText(t).then(()=>{msg("Copied. Now open IServ and paste the text into the task.");done("copy")},no)}catch(e){no()}};
+  $("h-det").addEventListener("toggle",()=>{if($("h-det").open){$("h-raw").value=gradedText(final);done("manual")}});
+  if(!window.claude){$("h-save").hidden=false;$("h-save").onclick=()=>{if(!ok())return;
+    try{const b=new Blob([gradedText(final)],{type:"text/plain;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=fileName();document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+      msg("Saved as “"+fileName()+"” (look in Downloads or Files). Now open the IServ task and upload the file, or paste the text.");done("file")}catch(e){msg("Saving does not work here. Use Copy our text instead.")}}}
+  try{if(window.claude&&window.claude.use)window.claude.use("downloads").then(d=>{if(!d||!$("h-save"))return;$("h-save").hidden=false;
+    $("h-save").onclick=()=>{if(!ok())return;d.save({filename:fileName(),data:gradedText(final)}).then(()=>{msg("Saved as “"+fileName()+"”. Now upload this file to the IServ task.");done("file")},
+      e=>{msg(e&&e.code==="declined"?"The file was not saved. Tap the button again and confirm, or use Copy our text.":"Saving does not work here. Use Copy our text instead.")})}}).catch(()=>{})}catch(e){}
+}
+N.handin=()=>{setScene("meeting");
+  sheet(handinHTML(false)+`<p>Do it now, before the board's questions and the vote: then your text is safe even if the lesson ends. You will see these buttons again at the end of the game.</p>
+    <div class="row"><span class="src" id="h-wait">Save or copy your text to go on.</span><button class="btn" id="h-next" type="button" disabled>Back to the microphone</button></div>`);
+  wireHandin(false,()=>{$("h-next").disabled=false;$("h-wait").textContent=""});
+  if(S.flags.exported){$("h-next").disabled=false;$("h-wait").textContent=""}
+  $("h-next").onclick=()=>go("c2_ask0");
+};
+const ENDS={win:"The books return",comp:"The compromise",stay:"The ban stays, the group stays"};
+function resultText(){
+  const allies=[];if(S.flags.dani)allies.push("Dani");if(S.flags.priya&&!S.flags.priyaLeft)allies.push("Priya and the debate club");if(S.flags.theo)allies.push("Theo");if(S.flags.hartleyMet&&!S.flags.mocked)allies.push("Mrs. Hartley");
+  return ["THE EMPTY SHELF · RESULT","Team: "+(S.team||"(no name)"),"Ending: "+ENDS[S.ending],"Supporters "+S.sup+" · Attention "+S.att+" · Trust "+S.tru,"Stars: "+S.stars+" of "+S.asked,"Badges: "+badgesText(),"Hidden details found: "+(S.eggs||[]).length+" of "+EGG_N+((S.eggs||[]).length?" ("+(S.eggs||[]).map(k=>EGG_T[k]).join(", ")+")":""),"",
+    "CAMPAIGN CARD","Goal: All forty books back on the shelves","Who decides: the five members of the school board","Allies: "+(allies.join(", ")||"none"),"Methods: "+S.acts.map(a=>ACTS[a][0]).join(", "),"Slogan: "+(S.slogan||""),"",
+    "BOOKS READ: "+S.books.map(b=>BOOKS[b].title).join(", "),"","OUR NEXT CAMPAIGN","Cause: "+(S.cause||""),"First step: "+(S.causeStep||""),...(S.poster&&(S.poster.facts||S.poster.slogan)?["Poster facts: "+S.poster.facts,"Poster slogan: "+S.poster.slogan]:[]),"","WHERE WE STOOD",...Object.values(S.views).map(v=>"- "+v.q+" "+v.a+(v.why?" ("+v.why+")":"")),"","DESCRIPTION OF THE CHART:",S.typed.s2_q1||"","","OUR STATEMENT TO THE BOARD:",S.para||""].join("\n");
+}
+N.c2_result=()=>{
+  setScene(S.ending==="win"?"shelf":S.ending==="comp"?"board":"club");
+  const allies=[];if(S.flags.dani)allies.push("Dani");if(S.flags.priya&&!S.flags.priyaLeft)allies.push("Priya and the debate club");if(S.flags.theo)allies.push("Theo");if(S.flags.hartleyMet&&!S.flags.mocked)allies.push("Mrs. Hartley");
+  sheet(`<span class="eyebrow">Your result${S.team?" · "+esc(S.team):""}</span><h2>${esc(ENDS[S.ending])}</h2>
+    ${handinHTML(true)}
+    <div class="graded" style="border-color:var(--teal)"><b>Finished early?</b> Plan your own campaign poster now and design it by hand before the lesson ends.<div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn" id="r-poster" type="button">Plan our poster</button></div></div>
+    <p><b>Supporters ${S.sup} · Attention ${S.att} · Trust ${S.tru}</b><br>Stars: ${S.stars} of ${S.asked} questions right at the first try.</p>
+    <h3>Your badges</h3>${badgesHTML()}
+    <h3>Hidden details: ${(S.eggs||[]).length} of ${EGG_N}</h3>${eggsHTML(false)}
+    <h3>Your campaign card</h3>
+    <table class="cc"><tr><th>Goal</th><td>All forty books back on the shelves</td></tr><tr><th>Who decides?</th><td>The five members of the school board</td></tr>
+    <tr><th>Allies</th><td>${esc(allies.join(", ")||"None")}</td></tr><tr><th>Methods</th><td>${esc(S.acts.map(a=>ACTS[a][0]).join(", "))}</td></tr>
+    <tr><th><label for="slogan">Slogan</label></th><td><input class="inp wide" id="slogan" type="text" maxlength="80" placeholder="Write a slogan for your campaign"></td></tr></table>
+    <h3>Your next campaign</h3>
+    <table class="cc"><tr><th>Our cause</th><td>${esc(S.cause||"")}</td></tr><tr><th>First step</th><td>${esc(S.causeStep||"")}</td></tr></table>
+    <p class="src">This is the starting point for your own campaign poster.</p>
+    <h3>Where you stood</h3>
+    ${Object.values(S.views).length?`<table class="cc views">${Object.values(S.views).map(v=>`<tr><th>${esc(v.q)}</th><td>${esc(v.a)}${v.why?`<br><i>${esc(v.why)}</i>`:""}</td></tr>`).join("")}</table>`:"<p>No opinions recorded.</p>"}
+    <h3>Your statement to the board</h3><p class="para">${esc(S.para||"")}</p>
+    <p class="src">The file you upload contains your statement and this whole result. For the discussion, be ready to explain which single decision mattered most in your campaign, and why.</p>
+    <div class="row"><button class="btn ghost" id="r-again" type="button">Play again from the beginning</button><span></span></div>`);
+  $("r-poster").onclick=()=>go("poster");
+  $("slogan").value=S.slogan||"";$("slogan").oninput=()=>{S.slogan=$("slogan").value;save()};
+  wireHandin(true);
+  $("r-again").onclick=()=>{
+    sheet(`<h2>Start again?</h2><p>${S.flags.exported?"":"<b>You have not saved or copied your text yet.</b> "}Playing again deletes your statement and your result from this tablet. Only do this after you have uploaded your text to IServ.</p>
+      <div class="row"><button class="btn" id="ra-no" type="button">Go back to our result</button><button class="btn ghost" id="ra-yes" type="button">Delete and play again</button></div>`);
+    $("ra-no").onclick=()=>go("c2_result");$("ra-yes").onclick=()=>{const a=S.names,tn=S.tname;wipe();S=fresh();S.tname=tn;S.pid=Date.now().toString(36)+Math.random().toString(36).slice(2,8);setNames(a[0],a[1]);go("s0")}};
+};
+
+/* ---------- opinion moments: no stars, no meters, recorded for the result sheet ---------- */
+N.o1={bg:lib,char:"okafor_neutral",side:"right",who:"Ms. Okafor",vkey:"o1",vq:"What bothers you most about the removal?",text:"You have gone very quiet. Tell me honestly: when you look at that list, what goes through your head?",choices:[
+  {label:"“The board broke its own rules. That is what makes me angry.”",go:"o1a"},
+  {label:"“Look at who is on the list: queer authors, Black authors. That is no coincidence.”",go:"o1b"},
+  {label:"“Nobody should decide for me what I am allowed to read.”",go:"o1c"},
+  {label:"“Honestly? I'm not sure yet that it is such a big deal. Maybe some of these books don't belong in a school.”",go:"o1d"}]};
+N.o1a={bg:lib,char:"okafor_neutral",side:"right",who:"Ms. Okafor",text:"Then you and I are angry about the same thing. Rules are what protect a library when people disagree. And people always disagree about books.",next:"s1_dani0"};
+N.o1b={bg:lib,char:"okafor_worried",side:"right",who:"Ms. Okafor",text:"I noticed it too. I am not in a position to say that out loud in this building. You are.",next:"s1_dani0"};
+N.o1c={bg:lib,char:"okafor_neutral",side:"right",who:"Ms. Okafor",text:"At sixteen I would have said exactly the same. Today I would add one thing: and nobody should decide it in secret, on a Friday evening, by email.",next:"s1_dani0"};
+N.o1d={bg:lib,char:"okafor_neutral",side:"right",who:"Ms. Okafor",text:["That is a fair thing to wonder, and I would much rather you said it than swallowed it. Not every book is right for every age. That is exactly why this library has a review committee.","Just ask yourself one question while you think about it: who decided here, and had they read the books?"],next:"s1_dani0"};
+
+N.o2={bg:lib,char:"dani_angry",side:"left",who:"Dani",vkey:"o2",vq:"Is “under review” a ban?",text:"“Under review.” He makes it sound like nothing has happened. What do you think: is he lying?",choices:[
+  {label:"“Yes. If I can't borrow a book, it is banned. What they call it doesn't matter.”",go:"o2a"},
+  {label:"“Not exactly. If they really give the books back after a review, it isn't a ban.”",go:"o2b"},
+  {label:"“He is choosing his words very carefully. Both things can be true at once.”",go:"o2c"}]};
+N.o2a={bg:lib,char:"dani_neutral",side:"left",who:"Dani",text:"THANK you. An empty shelf is an empty shelf.",next:"s2_q3"};
+N.o2b={bg:lib,char:"dani_worried",side:"left",who:"Dani",text:"IF they give them back. That is a very big “if”, and you know it. But okay. I hope you're right.",next:"s2_q3"};
+N.o2c={bg:lib,char:"dani_neutral",side:"left",who:"Dani",text:"You sound like Priya in a debate. … Which probably means you have a point. I hate that.",next:"s2_q3"};
+
+N.o3={bg:hall,vkey:"o3",vq:"Should parents have a say in what a school library offers?",text:["On the way home, Caleb's question will not leave you alone. It is the real question behind all of this, isn't it?","Should parents have a say in what a school library offers?"],choices:[
+  {label:"Only for their own child. No family decides for another family.",go:"o3a"},
+  {label:"No. Choosing books is the librarian's job. That is what she was trained for.",go:"o3b"},
+  {label:"Yes, at least for some books. A twelve-year-old and a seventeen-year-old are not the same reader.",go:"o3c"}]};
+N.o3a={bg:hall,char:"dani_neutral",side:"left",who:"Dani",msg:true,text:"Their own kid, fine. I can live with that. As long as nobody hands MY mom a list. 😬",next:"s3_end"};
+N.o3b={bg:hall,char:"dani_neutral",side:"left",who:"Dani",msg:true,text:"Agreed, 100%. Now try saying that to a room full of parents and see what happens.",next:"s3_end"};
+N.o3c={bg:hall,char:"dani_worried",side:"left",who:"Dani",msg:true,text:"Age limits? … Okay. Maybe. But who draws the line? Because somebody has just drawn one, and it goes right through me.",next:"s3_end"};
+
+N.o4={bg:"front",char:"dani_angry",side:"left",who:"Dani",text:()=>[(S.flags.promisedWalkout?"You promised me a walkout, and I haven't forgotten. But first, ":"Before we choose anything, ")+"can we agree on one thing? A protest that doesn't disturb anybody is not a protest. It's a hobby.",
+  S.flags.priya?"Priya does not even look up from her notebook. “And a protest that only annoys people is a present for the other side.”":"You think of Ms. Okafor and her warning about being corrected in public. Loud is not the same as convincing."],next:"o4q"};
+N.o4q={bg:"front",char:"dani_neutral",side:"left",vkey:"o4",vq:"What is a protest for?",text:"They are both looking at you now. What do you think a protest is for?",choices:[
+  {label:"“To disturb. If nobody is bothered, nobody listens.”",go:"o4a"},
+  {label:"“To persuade. You have won when people change their minds.”",go:"o4b"},
+  {label:"“That depends on who you need to reach.”",go:"o4c"}]};
+N.o4a={bg:"front",char:"dani_happy",side:"left",who:"Dani",text:"See? Finally. Somebody in this town gets it.",next:"c2_pick"};
+N.o4b={bg:"front",char:"dani_worried",side:"left",who:"Dani",text:"Persuade them. With what, a nice card? … Fine. Show me how, then.",next:"c2_pick"};
+N.o4c={bg:"front",char:"dani_neutral",side:"left",who:"Dani",text:"That is such a you answer. All right, then: who do we need to reach? Start there.",next:"c2_pick"};
+
+const WORTH={win:["Was it worth it?",["Yes, completely.","Yes, but it cost more than I expected.","I'm not sure. We won this time. What about next time?"]],
+  comp:["The books are back, but parents can now keep them from their own children. Is this a win?",["It is a win: the books are back on the shelves.","It is a loss: a list is still a list.","It is both, and that is fine."]],
+  stay:["You lost the vote. Was it worth it?",["Yes. We lost the vote, not the campaign.","No. In the end we changed nothing.","Ask me again after the election in November."]]};
+function viewSheet(key,eyebrow,q,opts,label,placeholder,nextId){
+  const el=sheet(`<span class="eyebrow">${esc(eyebrow)}</span><h2>${esc(q)}</h2>
+    <p>There is no right or wrong answer here. Tell each other what you think first.</p>
+    <div class="opts">${opts.map((o,i)=>`<button class="opt" type="button" data-i="${i}">${esc(o)}</button>`).join("")}</div>
+    <label for="vwhy"><b>${esc(label)}</b></label><input class="inp wide" id="vwhy" type="text" maxlength="160" autocomplete="off" placeholder="${esc(placeholder)}">
+    <div class="row"><span></span><button class="btn" id="v-next" type="button" disabled>Next</button></div>`);
+  const cur=S.views[key]||{};let pick=cur.a||null;$("vwhy").value=cur.why||"";
+  el.querySelectorAll(".opt").forEach(b=>{if(b.textContent===pick){b.classList.add("right");$("v-next").disabled=false}
+    b.onclick=()=>{el.querySelectorAll(".opt").forEach(x=>x.classList.remove("right"));b.classList.add("right");pick=b.textContent;$("v-next").disabled=false}});
+  $("v-next").onclick=()=>{S.views[key]={q:q,a:pick,why:$("vwhy").value.trim()};go(nextId)};
+}
+N.o5=()=>{const w=WORTH[S.ending]||WORTH.stay;setScene(S.ending==="win"?"shelf":S.ending==="comp"?"board":"club");
+  viewSheet("o5","Your opinion",w[0],w[1],"Because …","Finish the sentence in a few words","c2_reveal")};
+N.o6=()=>{setScene("title");
+  viewSheet("o6","Your opinion","Would you have joined the students in Central York?",["Yes, from the first morning.","Yes, once I saw that others were there.","Probably not. I would have supported them in another way.","No."],
+    "Because …","Finish the sentence in a few words","o7")};
+N.o7=()=>{setScene("title");
+  const steps=Object.values(ACTS).map(a=>a[0]).concat(["Something else"]);
+  const el=sheet(`<span class="eyebrow">Now it is your turn</span><h2>Which cause would you stand up for?</h2>
+    <p>Larkin Falls is invented. Central York is real, but far away. Think about your own world now: your school, your city, your country, or something bigger.</p>
+    <label for="cause"><b>A cause that matters to us:</b></label>
+    <input class="inp wide" id="cause" type="text" maxlength="120" autocomplete="off" placeholder="For example: a movement, a problem at school, a right you want to defend">
+    <p><b>Which step from the game would you start with?</b></p>
+    <div class="opts">${steps.map((o,i)=>`<button class="opt" type="button" data-i="${i}">${esc(o)}</button>`).join("")}</div>
+    <div class="row"><span class="src">You will need this for the next task after the game.</span><button class="btn" id="c-next" type="button" disabled>Next</button></div>`);
+  let step=S.causeStep||"";$("cause").value=S.cause||"";
+  const upd=()=>{$("c-next").disabled=$("cause").value.trim().length<3||!step};
+  el.querySelectorAll(".opt").forEach(b=>{if(b.textContent===step)b.classList.add("right");
+    b.onclick=()=>{el.querySelectorAll(".opt").forEach(x=>x.classList.remove("right"));b.classList.add("right");step=b.textContent;upd()}});
+  $("cause").oninput=upd;upd();
+  $("c-next").onclick=()=>{S.cause=$("cause").value.trim();S.causeStep=step;go("c2_result")};
+};
+
+/* ---------- the poster (extra task for pairs who finish early) ---------- */
+N.poster=()=>{setScene("title");
+  const P=S.poster||(S.poster={facts:"",slogan:""});
+  sheet(`<span class="eyebrow">Your own campaign · extra task</span><h2>Plan your poster</h2>
+    <p>Now the campaign is yours. Plan it here, then design the poster by hand: as creative as you like, with pictures, colours, symbols or very few words.</p>
+    <label for="pc"><b>Our cause</b></label><input class="inp wide" id="pc" type="text" maxlength="120" autocomplete="off">
+    <label for="pf"><b>Two facts about our cause, each with its source</b> (look them up on your tablet)</label>
+    <textarea class="inp" id="pf" rows="4" maxlength="600" placeholder="1. … (source: …)&#10;2. … (source: …)"></textarea>
+    <label for="ps"><b>Our slogan: it tells people what to do</b></label><input class="inp wide" id="ps" type="text" maxlength="90" autocomplete="off" placeholder="For example: Read the forty. Then decide.">
+    <p class="src">A good slogan is short, and it asks for an action: come, sign, read, vote, ask, join.</p>
+    <div class="rule"><b>On the poster:</b> your cause and your slogan. Everything else is up to you; use the facts if they fit. Write both your names on the back and hand the poster in at the end of the lesson.</div>
+    <div class="row"><span class="src" id="pp-msg">Your plan is saved on this tablet and added to your result file.</span><button class="btn" id="pp-back" type="button">Back to our result</button></div>`);
+  $("pc").value=S.cause||"";$("pf").value=P.facts||"";$("ps").value=P.slogan||"";
+  const upd=()=>{S.cause=$("pc").value.trim();P.facts=$("pf").value;P.slogan=$("ps").value;save()};
+  ["pc","pf","ps"].forEach(i=>$(i).oninput=upd);
+  $("pp-back").onclick=()=>{upd();go("c2_result")}};
+
+/* failure */
+N.fail=()=>{
+  setScene(hall);
+  sheet(`<div class="stamp">THE CAMPAIGN COLLAPSES</div><h2>${S.sup<=0?"Nobody is left to stand with you":"Nobody takes you seriously any more"}</h2>
+    <p>${S.sup<=0?"Your Supporters are at zero. One by one, people have found a reason not to come. On the evening of the meeting you would be alone in that room.":"Your Trust is at zero. Teachers avoid the subject, parents talk about “those kids”, and the board has an easy story to tell about you."}</p>
+    <p>A campaign needs people, and it needs people who are not on your side yet. Go back and try a different way.</p>
+    <div class="row"><span></span><button class="btn" id="f-back" type="button">Go back to the start of this scene</button></div>`);
+  $("f-back").onclick=()=>{const keep={para:S.para,names:S.names,team:S.team,tname:S.tname,pid:S.pid,eggs:S.eggs,badges:S.badges,coll:(S.coll||0)+1,exported:S.flags.exported};
+    if(S.snap){const s=JSON.parse(S.snap);s.snap=S.snap;S=Object.assign(s,keep);if(keep.exported)S.flags.exported=true;drawHud();go(S.node)}else{wipe();S=Object.assign(fresh(),keep);go("s1_a")}};
+};
+
+/* ---------- class screen: report the path (hosted site only; no names, no texts) ---------- */
+const REPORT=/\.pages\.dev$/.test(location.hostname)||/[?&]report=1/.test(location.search);
+function chapterOf(id){if(/^(c2|a_|b_|h_|e_|o4|o5|o6|o7|handin|poster|ch2)/.test(id))return 2;if(id==="title"||id==="s0")return 0;return 1}
+function pathData(){
+  const p={};
+  p.react=S.flags.posted?"post":S.flags.asked?"ask":(S.node!=="title"&&S.node!=="s0"&&S.node!=="ch1"&&S.node!=="s1_a"&&S.node!=="s1_b"&&S.node!=="s1_notice"&&S.node!=="s1_choice")?"leave":"";
+  if(S.talks.length>=2)p.talks=S.talks.slice(0,2).sort().join("+");
+  if(S.talks.includes("hartley"))p.meme="met";else if(S.flags.mocked)p.meme="shared";else if(S.talks.length>=2&&/^(s3_caleb|o3|s3_end|ch2|c2|a_|b_|h_|e_|o4|o5|o6|o7|handin|poster)/.test(S.node))p.meme="refused";
+  if(S.flags.calebFair)p.caleb="fair";else if(S.flags.calebRude)p.caleb="rude";
+  if(S.acts[0])p.step1=S.acts[0];if(S.acts[1])p.step2=S.acts[1];
+  if(S.back)p.back=S.back;
+  if(S.ask&&S.ask.c2_ask3){const sc=(S.build?S.build.n:0)+Object.values(S.ask).filter(v=>v==="strong").length;p.speech=sc>=6?"strong":sc>=4?"mixed":"weak"}
+  if(S.ending)p.end=S.ending;
+  return p}
+let repT=null;
+function report(now){if(!REPORT||!S.pid||!S.tname)return;clearTimeout(repT);
+  const send=()=>{S.maxch=Math.max(S.maxch||0,chapterOf(S.node));const body=JSON.stringify({id:S.pid,team:S.tname,ch:S.maxch,path:pathData(),stars:S.stars,asked:S.asked,badges:(S.badges||[]).length,eggs:(S.eggs||[]).length,coll:S.coll||0,done:!!S.ending});
+    try{if(now&&navigator.sendBeacon){navigator.sendBeacon("/api/progress",new Blob([body],{type:"application/json"}));return}
+      fetch("/api/progress",{method:"POST",headers:{"Content-Type":"application/json"},body,keepalive:true}).catch(()=>{})}catch(e){}};
+  if(now)send();else repT=setTimeout(send,1200)}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")report(true)});
+
+/* ---------- engine ---------- */
+function snap(node){const c=Object.assign({},S,{node:node,snap:null});S.snap=JSON.stringify(c)}
+function go(id){
+  if(id!=="fail"&&id!=="title"&&(S.tru<=0||S.sup<=0)){id="fail"}
+  S.node=id;if(id!=="title")save();
+  $("gloss").hidden=true;
+  const n=N[id];if(!n){console.error("missing node",id);return}
+  if(typeof n==="function"){if(id!=="title")hud.hidden=false;n();}
+  else{const m=Object.assign({},n);if(typeof m.text==="function")m.text=m.text();say(m)}
+  drawHud();report();
+}
+["bg_library","bg_hallway","bg_kitchen","bg_front","bg_classroom","bg_meeting","bg_board","bg_readin","morgan","jo","theo_neutral","theo_angry","brenner_neutral","hartley_angry","dani_neutral","dani_angry","dani_worried","dani_happy","okafor_neutral","okafor_worried","priya_neutral","priya_worried","alvarez_neutral","alvarez_encouraging","hartley_neutral","hartley_worried","caleb_neutral","caleb_defensive","brenner_stern"].forEach(a=>{const i=new Image();i.src=`assets/${a}.webp`});
+drawHud();tryResume().then(r=>{if(!r)go("title")});
+
+</script>
+</body>
+</html>

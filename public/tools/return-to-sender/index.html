@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Return to Sender</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Spectral:ital,wght@0,400;0,600;1,400&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a detective story in postcards – brisk, warm, a little tense.
+   IDEA: an airmail envelope and a travel passport; every screen is a page of the trip.
+   PICTURE: full-screen scene (placeholder until the illustrations arrive) with one figure.
+   COLOUR and TYPE: airmail red + blue on white paper, dark ink; Spectral for the story, Archivo for the interface, Caveat for handwriting.
+   LAYOUT: status bar on top, scene filling the screen, dialogue box at the bottom, sheets as paper panels. */
+:root{--paper:#fbfaf6;--ink:#1d2430;--soft:#5a6372;--red:#c8302b;--blue:#1d4f9c;--line:#d9d4c7;--ok:#1f7a4d;--bad:#b3261e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#111;color:var(--ink);font:18px/1.55 Spectral,Georgia,serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:var(--ink)}
+#app{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr}
+/* top bar */
+#bar{display:flex;align-items:center;gap:14px;padding:8px 14px;background:var(--paper);font:600 15px/1.2 Archivo,system-ui,sans-serif;border-bottom:4px solid transparent;border-image:repeating-linear-gradient(45deg,var(--red) 0 14px,#fff 14px 22px,var(--blue) 22px 36px,#fff 36px 44px) 4;z-index:5;flex-wrap:wrap}
+#bar .ttl{font-weight:800;letter-spacing:.02em;margin-right:auto}
+.stat{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.pips{display:flex;gap:3px}.pip{width:12px;height:12px;border-radius:50%;border:2px solid var(--red)}.pip.on{background:var(--red)}
+#bar button{border:2px solid var(--ink);background:#fff;border-radius:8px;padding:6px 10px;font:700 14px Archivo,sans-serif;cursor:pointer;min-height:40px}
+/* stage */
+#stage{position:relative;overflow:hidden}
+.bg{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:flex-end;transition:opacity .5s}
+.bg .ph{margin:14px;background:rgba(255,255,255,.82);font:600 13px Archivo,sans-serif;padding:5px 9px;border-radius:6px;color:#333;max-width:60%}
+.char{position:absolute;bottom:0;height:min(74%,620px);aspect-ratio:3/4;transition:opacity .35s;opacity:0;pointer-events:none;z-index:1}
+.char.r{right:5%}.char.l{left:5%}.char.on{opacity:1}
+.char svg{width:100%;height:100%}
+#box{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;width:min(920px,94%);z-index:2;background:var(--paper);border-radius:14px;padding:18px 22px 16px;box-shadow:0 10px 40px rgba(0,0,0,.35);max-height:62%;overflow:auto}
+#box .who{display:inline-block;font:800 14px Archivo,sans-serif;color:#fff;background:var(--blue);padding:3px 10px;border-radius:6px;margin-bottom:8px}
+#box .who.nar{background:var(--soft)}
+#box p{margin:0 0 10px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.btn{border:2px solid var(--ink);background:#fff;border-radius:10px;padding:10px 16px;min-height:48px;font:600 16px Archivo,sans-serif;cursor:pointer;text-align:left}
+.btn.main{background:var(--ink);color:#fff;margin-left:auto}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.opt{width:100%}
+.btn.done{opacity:.45;text-decoration:line-through}
+.btn:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+/* paper panel */
+.panel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(880px,94%);max-height:92%;overflow:auto;background:var(--paper);border-radius:14px;padding:22px 26px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.panel h2{font:800 24px/1.15 Archivo,sans-serif;margin:0 0 12px}
+.panel h3{font:800 17px Archivo,sans-serif;margin:16px 0 6px}
+.kicker{font:700 13px Archivo,sans-serif;color:var(--red);margin-bottom:4px}
+.doc{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:10px 0}
+.old{font-family:"Courier New",monospace;font-size:16px;background:#f2ead6}
+.hand{font:500 26px/1.25 Caveat,cursive}
+.src{font:13px Archivo,sans-serif;color:var(--soft);margin-top:6px}
+.q{font-weight:600;margin:14px 0 8px}
+input[type=text],input[type=number],textarea{width:100%;font-size:17px;padding:10px 12px;border:2px solid var(--ink);border-radius:8px;background:#fff;color:var(--ink)}
+textarea{min-height:110px;resize:vertical}
+.fb{margin-top:12px;padding:12px 14px;border-radius:8px;background:#eef3fb;border-left:5px solid var(--blue)}
+.fb.ok{background:#e8f4ec;border-color:var(--ok)}.fb.no{background:#fbeceb;border-color:var(--bad)}
+.rule{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:start;margin:12px 0}
+.rule .ic{font:800 18px Archivo,sans-serif;text-align:center;border:2px solid var(--ink);border-radius:10px;padding:8px 0}
+/* bars */
+.chart{margin:10px 0}.row{display:grid;grid-template-columns:minmax(0,15em) 1fr;gap:10px;align-items:center;margin:8px 0;font:15px Archivo,sans-serif}
+.track{background:#ece7da;border-radius:4px;height:30px;position:relative}
+.fill{height:100%;border-radius:4px;background:var(--blue);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;color:#fff;font-weight:700;white-space:nowrap}
+.fill.red{background:var(--red)}.fill.zero{background:none;color:var(--ink);justify-content:flex-start;padding-left:6px}
+/* hotspots */
+.hs{position:absolute;width:58px;height:58px;border-radius:50%;border:3px solid #fff;background:rgba(200,48,43,.85);color:#fff;font:800 24px Archivo,sans-serif;cursor:pointer;box-shadow:0 0 0 0 rgba(200,48,43,.7);animation:pulse 1.8s infinite}
+.hs.found{background:rgba(31,122,77,.9);animation:none}
+@keyframes pulse{70%{box-shadow:0 0 0 16px rgba(200,48,43,0)}100%{box-shadow:0 0 0 0 rgba(200,48,43,0)}}
+/* postcard */
+.pc{width:min(560px,92%);aspect-ratio:3/2;margin:8px auto;perspective:1200px;cursor:pointer}
+.pc .in{position:relative;width:100%;height:100%;transition:transform .7s;transform-style:preserve-3d}
+.pc.flip .in{transform:rotateY(180deg)}
+.pc .f,.pc .b{position:absolute;inset:0;backface-visibility:hidden;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.35);overflow:hidden}
+.pc .b{transform:rotateY(180deg);background:#fffdf7;display:grid;grid-template-columns:1.3fr 1fr;padding:18px;gap:14px}
+.pc .b .msg{border-right:2px solid var(--line);padding-right:12px}
+.stampbox{justify-self:end;width:86px;height:100px;border:3px dashed var(--red);display:flex;align-items:center;justify-content:center;font:800 13px Archivo,sans-serif;color:var(--red);text-align:center}
+/* slider */
+.tn{position:relative;width:100%;height:min(48vh,440px);border-radius:10px;overflow:hidden;margin:8px 0}
+.tn .lay{position:absolute;inset:0;display:flex;align-items:flex-end;padding:12px}
+.tn .lay span{background:rgba(255,255,255,.88);font:600 13px Archivo,sans-serif;padding:5px 8px;border-radius:6px}
+.tn .now{justify-content:flex-end}
+#sl{width:100%;height:36px;margin:4px 0}
+/* overlays */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:20}
+.ov .panel{position:relative;left:auto;top:auto;transform:none}
+.stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.st{border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center;background:#fff}
+.st svg{width:120px;height:120px}
+.gl{border-bottom:2px dotted var(--blue);cursor:help}
+#pop{position:fixed;z-index:30;max-width:320px;background:var(--ink);color:#fff;font:15px/1.4 Archivo,sans-serif;padding:10px 12px;border-radius:8px;display:none}
+#toasts{position:fixed;right:12px;top:70px;z-index:25;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.toast{background:var(--ink);color:#fff;font:700 14px Archivo,sans-serif;padding:8px 12px;border-radius:8px;animation:tin .3s}
+.toast.good{background:var(--ok)}.toast.bad{background:var(--bad)}
+@keyframes tin{from{transform:translateY(-8px);opacity:0}}
+.video{background:#111;color:#fff;border-radius:10px;padding:14px 16px;margin:8px 0}
+.video .views{font:700 13px Archivo,sans-serif;color:#ff8a80}
+.card{border:2px solid var(--blue);border-radius:10px;padding:10px 12px;margin:6px 0;background:#fff;font-size:16px}
+.title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;padding:20px}
+.title h1{font:800 clamp(40px,8vw,84px)/1 Archivo,sans-serif;margin:0 0 6px;letter-spacing:.01em}
+.title .sub{font:italic 22px Spectral,serif;margin-bottom:26px}
+.title .btn{min-width:240px;text-align:center}
+/* layout with a character: landscape = text left, figure right; portrait = figure above the text */
+@media (min-aspect-ratio:1/1){#stage.wc #box:not(.top){left:2.5%;transform:none;width:min(57%,760px)}#stage.wc .char{height:96%;right:1.5%;left:auto}}
+@media (max-aspect-ratio:1/1){#stage.wc #box:not(.top){max-height:40%}#stage.wc .char{right:50%;transform:translateX(50%)}#stage.wc .char.im{right:50%}}
+@media (max-width:600px){body{font-size:17px}.row{grid-template-columns:1fr}.pc .b{grid-template-columns:1fr}.stampbox{display:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.seg{cursor:pointer;border-radius:4px;padding:1px 3px;box-shadow:inset 0 -2px 0 rgba(29,79,156,.35)}.seg.sel{background:#ffe36b}.seg.right{box-shadow:inset 0 -4px 0 var(--ok)}.seg.wrongsel{background:#f6c3c0}
+.map{width:100%;height:auto;border-radius:10px;cursor:crosshair;display:block;margin:8px 0}
+.post{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}.post .acct{font:700 14px Archivo,sans-serif;color:var(--soft);margin-bottom:6px}
+.line{display:inline;border:0;background:none;font:inherit;text-align:left;padding:2px 3px;border-radius:4px;cursor:pointer;box-shadow:inset 0 -2px 0 rgba(29,79,156,.3)}.line.picked{background:#ffe36b}.line.false{text-decoration:line-through;text-decoration-color:var(--bad);text-decoration-thickness:3px}
+.tl{margin:8px 0 10px;padding-left:24px}.tl li{background:#fff;border:2px solid var(--blue);border-radius:8px;padding:6px 10px;margin:6px 0}.tl li.empty{border-style:dashed;color:var(--soft)}
+.shake{animation:shk .35s}@keyframes shk{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.research{background:#fff4d6;border-left:5px solid #e0a800;padding:10px 12px;border-radius:8px;margin:10px 0}.btn.sel{background:#e8eefb;border-color:var(--blue)}
+.phone{max-width:420px;background:#eef1f5;border-radius:18px;padding:14px;margin:8px 0}.msgin{background:#fff;border-radius:14px;padding:10px 12px;font:16px/1.4 Archivo,sans-serif}
+.routes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}.rt{display:flex;flex-direction:column;gap:6px;text-align:left;border:3px solid var(--ink);border-radius:12px;background:#fff;padding:0 0 12px;cursor:pointer;overflow:hidden;font:16px/1.4 Archivo,sans-serif}.rt b{font-size:20px;padding:0 12px}.rt span:not(.ph2){padding:0 12px}.rt .ph2{display:block;height:110px;background:linear-gradient(135deg,#1d4f9c,#c8302b);color:#fff;font-size:12px;padding:8px}.rt.chosen{border-color:var(--ok);box-shadow:0 0 0 4px rgba(31,122,77,.3)}.rt:disabled:not(.chosen){opacity:.4}
+.soft{color:var(--soft);font-weight:400}.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.slot{border:2px solid var(--line);border-radius:10px;padding:10px;background:#fff;font:14px/1.35 Archivo,sans-serif}.slot b{display:block;font-size:15px}.slot.r{border-color:var(--ok)}.slot.l{border-color:var(--blue)}.slot.x{border-style:dashed;color:var(--soft)}
+@media (max-width:600px){.routes{grid-template-columns:1fr}}
+.char.im{aspect-ratio:auto;width:auto}.char.im img{height:100%;width:auto;display:block;filter:drop-shadow(0 12px 22px rgba(0,0,0,.35))}
+#box.top{top:16px;bottom:auto;max-height:34%}
+.cctv{position:absolute;inset:0;pointer-events:none;filter:none}.cctv .scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 4px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55));mix-blend-mode:multiply}
+.cctv .ts{position:absolute;left:16px;top:14px;font:700 16px/1 "Courier New",monospace;color:#f2f2f2;text-shadow:0 0 4px #000;letter-spacing:.04em}
+.cctv .rec{position:absolute;right:16px;top:14px;font:700 16px/1 "Courier New",monospace;color:#f2f2f2;text-shadow:0 0 4px #000;display:flex;align-items:center;gap:6px}.cctv .rec i{width:12px;height:12px;border-radius:50%;background:#e02020;animation:blink 1s steps(2) infinite}
+.cctv .led{position:absolute;width:28px;height:28px;border-radius:50%;background:radial-gradient(circle,#7dff8a 0 25%,rgba(80,255,110,.55) 40%,transparent 70%);animation:glow 1.6s ease-in-out infinite}
+@keyframes blink{50%{opacity:0}}@keyframes glow{50%{opacity:.45}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar"></div>
+  <div id="stage"></div>
+</div>
+<div id="pop"></div>
+<div id="toasts"></div>
+<script>
+{
+/* ---------- data: placeholders ---------- */
+const BG={
+  title:{c:'linear-gradient(160deg,#1d4f9c,#0d2347 60%,#c8302b)',l:''},
+  cctv:{img:'assets/bg_cctv.webp',pos:[0.6,0.5],c:'#222',l:'',overlay:'cctv'},
+  hall:{img:'assets/bg_hall.webp',pos:[0.75,0.5],c:'#6b4a35',l:''},
+  office:{img:'assets/bg_office.webp',pos:[0.45,0.5],c:'#4a3428',l:''},
+  airport:{img:'assets/bg_airport.webp',pos:[0.65,0.5],c:'#3a3f4a',l:''},
+  taxi:{img:'assets/bg_taxi.webp',pos:[0.5,0.5],c:'#2a2420',l:''},
+  uwi:{img:'assets/bg_uwi.webp',pos:[0.45,0.5],c:'#4a3a28',l:''},
+  estate:{img:'assets/bg_estate.webp',pos:[0.45,0.5],c:'#4a5a30',l:''},
+  park:{img:'assets/bg_park.webp',pos:[0.5,0.5],c:'#3a2a30',l:''},
+  dark:{c:'#1d2430',l:''}
+};
+const CH={
+  marsh:{n:'Dr Helen Marsh',c:'#5b3f8c',img:{professional:'assets/marsh_professional.webp',neutral:'assets/marsh_professional.webp',worried:'assets/marsh_worried.webp'}},
+  bloom:{n:'DS Nadia Bloom',c:'#2f4858',img:{neutral:'assets/bloom_neutral.webp',suspicious:'assets/bloom_suspicious.webp'}},
+  tobias:{n:'Tobias Reed',c:'#3d7a6b',img:{friendly:'assets/tobias_friendly.webp',neutral:'assets/tobias_friendly.webp',sceptical:'assets/tobias_sceptical.webp'}},
+  richard:{n:'Richard Ashcombe',c:'#7a5c3d',img:{ashamed:'assets/richard_ashamed.webp',neutral:'assets/richard_ashamed.webp',defensive:'assets/richard_defensive.webp'}},
+  desmond:{n:'Desmond Clarke',c:'#b5651d',img:{laughing:'assets/desmond_laughing.webp',neutral:'assets/desmond_laughing.webp',serious:'assets/desmond_serious.webp',annoyed:'assets/desmond_serious.webp'}},
+  lewis:{n:'Dr Andrea Lewis',c:'#8c2f4b',img:{serious:'assets/lewis_serious.webp',neutral:'assets/lewis_serious.webp',warm:'assets/lewis_warm.webp'}}
+};
+const PEOPLE={bloom:'DS Nadia Bloom · London',richard:'Richard Ashcombe · Bath',desmond:'Desmond Clarke · Kingston',lewis:'Dr Andrea Lewis · Kingston'};
+const GLOSS={
+  plinth:'A low block that an object stands on in a museum.',
+  curator:'The person in a museum who looks after a collection and plans exhibitions.',
+  insured:'Protected by insurance: if it is lost or stolen, the insurance company pays money.',
+  collector:'A private person who buys objects (often art) for their own collection.',
+  trending:'Very popular on social media at the moment.',
+  compensation:'Money paid to someone because they lost something or were harmed.',
+  'absentee owner':'An owner who lived far away (here: in Britain) and never or rarely visited the plantation.',
+  apprenticeship:'Here: a system from 1834 to 1838 in which formerly enslaved people still had to work unpaid for their former owners.',
+  creditor:'A person or bank that has lent money and is owed it.',
+  loan:'Money that is borrowed and must be paid back, usually with interest.',
+  reparations:'Payments or other actions to make up for a historical wrong.',
+  parish:'A district of a county; Jamaica is divided into parishes.',
+  estate:'A large farm, here a sugar plantation.',
+  emancipation:'Being set free, here: the end of slavery.',
+  absentee:'Someone who is not present.'
+};
+
+/* ---------- state ---------- */
+const KEY='rts_proto_v2';
+const fresh=()=>({node:'cold1',name:'',obj:{},route:'',debt:0,budget:600,days:12,susp:3,trust:{},facts:{asked:0,ok:0},cards:[],opinions:[],texts:{},flags:{},snaps:{},hs:{},asked:{},log:[]});
+let S=fresh();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const load=()=>{try{const t=localStorage.getItem(KEY);return t?JSON.parse(t):null}catch(e){return null}};
+
+/* ---------- effects ---------- */
+function toast(t,k){const d=document.createElement('div');d.className='toast '+(k||'');d.textContent=t;document.getElementById('toasts').appendChild(d);setTimeout(()=>d.remove(),2600)}
+const fx={
+  money(n,why){S.budget+=n;toast((n>0?'+':'−')+'£'+Math.abs(n)+(why?' · '+why:''),n>0?'good':'bad');while(S.budget<0){S.budget+=200;S.debt=(S.debt||0)+200;S.flags.reprimand=true;toast('Out of money! Dr Marsh advances £200 – deducted from your fee later','bad')}},
+  days(n){S.days+=n;toast((n>0?'+':'−')+Math.abs(n)+' day'+(Math.abs(n)>1?'s':''),n>0?'good':'bad');if(n<0)fx.money(60*n,'hotel and food')},
+  susp(n,why){const o=S.susp;S.susp=Math.max(0,Math.min(5,S.susp+n));if(S.susp!==o)toast('Suspicion '+(n>0?'+1':'−1')+(why?' · '+why:''),n>0?'bad':'good')},
+  meet(p){if(S.trust[p]===undefined)S.trust[p]=1},
+  trust(p,n){fx.meet(p);const o=S.trust[p];S.trust[p]=Math.max(0,Math.min(3,o+n));if(S.trust[p]!==o)toast(CH[p].n.split(' ').pop()+"'s stamp "+(n>0?'gets stronger':'fades'),n>0?'good':'bad')},
+  card(t){if(!S.cards.includes(t)){S.cards.push(t);toast('New evidence card')}},
+  flag(f){S.flags[f]=true}
+};
+function fact(ok){S.facts.asked++;if(ok){S.facts.ok++;fx.money(50,'verified fact')}}
+
+/* ---------- helpers ---------- */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmt(t){t=typeof t==='function'?t():t;return t.replace(/\{name\}/g,esc(S.name||'you')).replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,(m,a,b)=>`<span class="gl" data-t="${a}">${b||a}</span>`)}
+const paras=t=>fmt(t).split('\n').map(p=>`<p>${p}</p>`).join('');
+function fig(id,expr){const c=CH[id];return `<svg viewBox="0 0 300 400" role="img" aria-label="${c.n}"><circle cx="150" cy="110" r="62" fill="${c.c}"/><path d="M40 400 C40 250 90 195 150 195 C210 195 260 250 260 400Z" fill="${c.c}"/><rect x="40" y="300" width="220" height="64" rx="10" fill="rgba(255,255,255,.9)"/><text x="150" y="326" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="19">${c.n}</text><text x="150" y="350" text-anchor="middle" font-family="Archivo" font-size="16">placeholder · ${expr||'neutral'}</text></svg>`}
+function stampSvg(p,lvl){const op=[0,.3,.72,1][lvl];const rot=[0,-14,-6,4][lvl];const nm=PEOPLE[p].split(' · ');
+  if(!lvl)return `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#bbb" stroke-width="3" stroke-dasharray="6 6"/><text x="60" y="65" text-anchor="middle" font-family="Archivo" font-size="12" fill="#999">no stamp</text></svg>`;
+  return `<svg viewBox="0 0 120 120" style="opacity:${op}"><g transform="rotate(${rot} 60 60)"><circle cx="60" cy="60" r="52" fill="none" stroke="#c8302b" stroke-width="5"/><circle cx="60" cy="60" r="42" fill="none" stroke="#c8302b" stroke-width="2"/><text x="60" y="55" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="13" fill="#c8302b">${esc(nm[1].toUpperCase())}</text><text x="60" y="73" text-anchor="middle" font-family="Archivo" font-size="10" fill="#c8302b">${esc(nm[0])}</text>${lvl===3?'<path d="M30 90 q10 -14 20 0 t20 0 t20 -4" fill="none" stroke="#1d2430" stroke-width="2.5"/>':''}</g></svg>`}
+
+/* ---------- story ---------- */
+const N={};
+/* LONDON */
+N.cold1={bg:'cctv',snap:'london',text:'<b>02:14. Hartwell Museum, London.</b>\nA camera in the basement records a figure in a dark hoodie. A staff badge touches the reader at the storage-room door. The light turns green.\nThe system logs the badge number: <b>HM-0417</b>.\nThat number is yours.',next:'cold2'};
+N.cold2={bg:'cctv',text:'<i>This was the night your career almost ended.</i>',next:'name'};
+N.name={type:'name'};
+N.brief1={type:'sheet',bg:'dark',html:()=>`<div class="kicker">Before you start · 1 of 2</div><h2>Money, time and suspicion</h2>
+<div class="rule"><div class="ic">£</div><div><b>Your money.</b> The museum gives you £600 for the trip, but you pay your own hotel and food: <b>£60 for every day</b> that passes. Taxis, guides and fees cost extra. Every fact in your report that the museum can check earns <b>£50</b>. And don't forget: your <b>rent of £850</b> is due the day after the hearing.</div></div>
+<div class="rule"><div class="ic">12</div><div><b>Days.</b> In twelve days the museum board decides what happens to the collection. You will not have time to go everywhere.</div></div>
+<div class="rule"><div class="ic" style="color:var(--red);border-color:var(--red)">●●●</div><div><b>Suspicion.</b> The police think it might have been you. It starts at 3 of 5. Every proof that someone else did it lowers it. Lies and rash moves raise it. At 5 you are suspended and sent home.</div></div>`,next:'brief2'};
+N.brief2={type:'sheet',bg:'dark',html:()=>`<div class="kicker">Before you start · 2 of 2</div><h2>Your passport and your report</h2>
+<div class="rule"><div class="ic">✈</div><div><b>Passport.</b> Everyone you meet stamps your passport. The ink shows how much they trust you – from a faint smudge to a bold stamp with a signature. Ink can also fade again. Tap <b>Passport</b> at the top to look.</div></div>
+<div class="rule"><div class="ic">✔</div><div><b>Verified facts.</b> One try each. A wrong answer never stops the game, but it doesn't pay.</div></div>
+<div class="rule"><div class="ic">?</div><div><b>Your decisions.</b> What happens to each object is up to you. Other pairs will decide differently – and end up somewhere else.</div></div>
+<div class="rule"><div class="ic">2</div><div><b>Pair rule.</b> Before every decision, one of you says one reason out loud. The other one taps. Swap roles at every new place.</div></div>
+<p>Words with a <span class="gl" data-t="plinth">dotted line</span> under them: tap for an explanation.</p>`,next:'hall1'};
+N.hall1={bg:'hall',text:'Eight o\'clock the next morning. The exhibition hall still smells of fresh paint. <i>Souvenirs of Empire</i> was supposed to open here tonight.\nIn the middle of the room stands a wooden [[plinth]]. It is empty. Two people are waiting next to it.',next:'hall2'};
+N.hall2={bg:'hall',char:'marsh',expr:'worried',who:'marsh',text:'There you are, {name}. Come here, please.\nI\'m Helen Marsh – we met on your first day, I\'m the director. This is Detective Sergeant Bloom from the Metropolitan Police. She has some questions for you. I\'ve told her you\'ve only been with us for three weeks.',next:'bloom1'};
+N.bloom1={bg:'hall',char:'bloom',expr:'neutral',who:'bloom',fx:()=>fx.meet('bloom'),text:'Morning. I\'ll keep this short.\nAt fourteen minutes past two last night, someone opened the storage room downstairs and took a trunk out of the building. They used a staff badge. Yours.\nWhere were you at two o\'clock?',next:'bloom2'};
+N.bloom2={bg:'hall',char:'bloom',expr:'neutral',who:'bloom',text:'"At home. In bed." Right. Alone, I suppose. Most people are, at two in the morning.\nNext question. Do you know a woman called Eleanor Ashcombe? Twenty-four, fair hair, history graduate. Her family lent the museum that trunk.',type:'choice',opts:[
+  {label:'"Yes – I think we talked in the café last week. She asked about my job."',go:'bl_truth',fx:()=>{fx.trust('bloom',1);fx.flag('truth')}},
+  {label:'"No. Never heard of her."',go:'bl_lie',fx:()=>{fx.susp(1,'you lied to the police');fx.flag('lied')}},
+  {label:'"I\'d like to speak to a lawyer first."',go:'bl_law',fx:()=>fx.susp(1,'you look like you have something to hide')}]};
+N.bl_truth={bg:'hall',char:'bloom',expr:'neutral',who:'bloom',text:'She asked about your job. And you told her about the storage room, I expect. The badge reader. The night shift.\n…Thank you. Honestly, that helps you more than you think.',next:'stakes1'};
+N.bl_lie={bg:'hall',char:'bloom',expr:'suspicious',who:'bloom',text:'Never heard of her. Okay.\n<i>She writes something in her notebook and underlines it twice.</i>',next:'stakes1'};
+N.bl_law={bg:'hall',char:'bloom',expr:'suspicious',who:'bloom',text:'Interesting. You can, of course. You\'re not under arrest.\n<i>She pauses.</i> Not yet.',next:'stakes1'};
+N.stakes1={bg:'hall',char:'marsh',expr:'worried',who:'marsh',text:'Let me tell you what\'s at stake, {name}. That trunk is [[insured]] for two point four million pounds. Last month a private [[collector]] offered to buy one object from it – a brass plaque from Benin.\nIf those things end up in someone\'s private villa, nobody will ever see them again. Not us, not the public, not the people they were taken from.',next:'tobias1'};
+N.tobias1={bg:'hall',char:'tobias',expr:'friendly',who:'tobias',text:'<i>A young man in a cardigan hurries in, holding a tablet.</i>\nSorry, sorry. Tobias Reed, I\'m the [[curator]] – I wrote the labels for this exhibition. You all need to see this. It was posted at six this morning.',next:'video1'};
+N.video1={type:'sheet',bg:'hall',html:()=>`<div class="kicker">Social media · posted 06:02</div><h2>#ReturnToSender</h2>
+<div class="video"><div class="views">412,000 views · [[trending]] in the UK</div><p>A woman's hand holds a postcard at an airport gate. Her face is never shown.</p><p><b>Voice:</b> "They were never souvenirs. They were taken. My family kept them in a box for a hundred and fifty years. I'm taking them home – one by one. If you want the truth, follow me."</p></div>
+<p>Comments: <i>"hero"</i> · <i>"this is just theft with a hashtag"</i> · <i>"where is she going??"</i></p>`,next:'deal1'};
+N.deal1={bg:'hall',char:'marsh',expr:'professional',who:'marsh',text:'Here is my offer. The board meets in twelve days to decide what happens to the whole collection. Until then, you follow her. You find the trunk – and you find out who really used your badge.\nYou get six hundred pounds for the trip, and fifty pounds for every fact in your reports that Tobias can check. And the board offers a bonus: <b>£150 for every object you bring back to London</b>.',next:'deal2'};
+N.deal2={bg:'hall',char:'bloom',expr:'neutral',who:'bloom',text:'And I\'ll be watching who you talk to. Every proof that someone else was behind this helps you. Every lie makes my job easier.\nStart here. Look around before the cleaners do.',next:'rent'};
+N.rent={type:'sheet',bg:'hall',html:()=>`<div class="kicker">Your phone · 1 new message</div><div class="phone"><div class="msgin"><b>Gary (landlord)</b><br>Morning! Just a reminder – rent is due on the 16th. £850. Please no delay this time, there's a queue of people who want your room 🙂</div></div><p>The 16th is the day after the hearing. Your account balance: £34.</p>`,btn:'Put the phone away',next:'search'};
+N.search={type:'hotspot',bg:'hall',intro:'Look around the plinth. Tap the four places marked with a <b>?</b>',spots:[
+  {x:58,y:62,t:'<b>The dust.</b> A clean rectangle in the dust, about a metre long. The trunk stood here for three weeks. Whoever moved it needed a trolley – and knew where the service lift is.'},
+  {x:81,y:77,t:'<b>The alarm cord.</b> Cut, not torn. Someone used scissors and took their time. This was not a panic job.'},
+  {x:69,y:70,t:'<b>The old label.</b> Tobias took the 1950s label down last week. Someone has put it back on the plinth – upside down. A message?'},
+  {x:56,y:77,t:'<b>Under the plinth:</b> a receipt from the museum café, last Tuesday, 15:40. Two flat whites. Paid by card: <b>E. ASHCOMBE</b>.<br>Someone planned this a week ahead – and met someone in the café.',fx:()=>fx.susp(-1,'proof: Eleanor was here before')}],
+  next:'labels'};
+N.labels={type:'highlight',bg:'hall',kicker:'The old label – put back upside down',intro:'Tobias turns the old label around. "Read it. This is why I rewrote it."',
+  segs:[{t:'TROPHIES',ok:1,e:'"Trophies" presents looted objects as prizes won in a fair contest.'},{t:' OF THE BENIN '},{t:'PUNITIVE',ok:1,e:'"Punitive" suggests that Benin deserved to be punished.'},{t:' EXPEDITION, 1897.<br>'},{t:'Brought home',tap:1},{t:' by Captain H. Ashcombe, R.N., after the '},{t:'fall',tap:1},{t:' of the '},{t:'savage',ok:1,e:'"Savage" calls the king and his people uncivilised.'},{t:' King of Benin, whose city was a '},{t:'place of blood and fetish',ok:1,e:'"A place of blood and fetish" paints the city as violent and superstitious.'},{t:'. '},{t:'Presented',tap:1},{t:' by the family.'}],
+  src:'Old label, about 1955 (fictional)',need:3,
+  q:'Tap at least <b>three</b> words or phrases that judge the people of Benin from a British point of view. Then check.',
+  after:'"Brought home" and "presented" hide how the objects were taken – but they don\'t judge the people of Benin. Tobias\'s new label says instead: <i>"Made by the royal guild of brass casters for the palace of the Oba (king) of Benin. Taken by British forces in February 1897, when they attacked and burned Benin City."</i>',next:'richard0'};
+N.richard0={bg:'office',text:'Your phone buzzes. An unknown number.\n"Is that the intern? This is Richard Ashcombe. Eleanor\'s father. The police just called me. I – I don\'t know what to say."\nThis is your chance to ask him one thing. What do you say?',type:'choice',fx:()=>fx.meet('richard'),opts:[
+  {label:'"Did you know what was in the trunk, Mr Ashcombe?"',go:'ri_a',fx:()=>fx.trust('richard',1)},
+  {label:'"Your family made money from slavery. Did you know that?"',go:'ri_b',fx:()=>{fx.trust('richard',-1);fx.flag('richardHungUp')}},
+  {label:'"Is Eleanor in danger?"',go:'ri_c'}]};
+N.ri_a={bg:'office',char:'richard',expr:'ashamed',who:'richard',text:'Old family things. My great-grandfather\'s things, and his father\'s. A ledger, some papers, a key, that plaque. I lent them because the museum asked nicely.\nI never really looked at them. That\'s the honest answer. Eleanor did. She looked at all of it.',next:'inventory'};
+N.ri_b={bg:'office',char:'richard',expr:'defensive',who:'richard',text:'I – excuse me? I have never owned anyone in my life. I\'m a dentist in Bath. I\'m calling about my <i>daughter</i>.\n<i>He hangs up.</i>',next:'inventory'};
+N.ri_c={bg:'office',char:'richard',expr:'ashamed',who:'richard',text:'I don\'t know. Three weeks ago she found something in a database. Some university list of names. After that she stopped answering my calls.\nIf you find her… tell her I\'m not angry. Well. Not only angry.',next:'inventory'};
+N.inventory={type:'sheet',bg:'office',html:()=>`<div class="kicker">Hartwell Museum · Loan agreement, page 2</div><h2>The Ashcombe trunk – contents</h2>
+<div class="doc old">1. Estate ledger, Jamaica, 1836 ............ <b>MISSING</b><br>2. Tea caddy with papers, Canton, 1838 ...... <b>MISSING</b><br>3. Brass plaque, Benin, 16th–17th c. ...... <b>MISSING</b><br>4. Map of the Punjab, 1947 .................. <b>MISSING</b><br>5. Iron house key and letters, Jerusalem, 1948 ... <b>MISSING</b></div>
+<p>Five objects. Five places. Twelve days. You already know you won't reach them all.</p><p>On the plinth, where the trunk used to be: a postcard.</p>`,next:'pc1'};
+N.pc1={type:'postcard',front:'Emancipation Park, Kingston (vintage travel-poster style)',stamp:'JAMAICA',msg:'Go where the sugar was counted.<br>Ask for the woman who counts it again.<br>– E.',next:'op1'};
+N.op1={type:'opinion',bg:'office',q:'Who should decide what happens to objects that were taken during the Empire?',opts:[
+  {label:'The museums that have them now',who:'tobias',r:'That\'s how it worked for a hundred and fifty years. The people who took things also wrote the rules. I\'m not sure that\'s fair – but I\'m also the one who works here.'},
+  {label:'The countries they came from',who:'tobias',r:'Maybe. But "a country" isn\'t one person. In Nigeria the king\'s palace and the government both say the objects belong to them. You\'ll see.'},
+  {label:'The families who own them',who:'tobias',r:'Then Eleanor had every right to take the trunk – her family owns it. Funny how that argument suddenly works against us.'},
+  {label:'An international court',who:'tobias',r:'Nice idea. But who chooses the judges? And how long do people wait? Some have been waiting for a hundred years already.'}],next:'flight'};
+N.flight={bg:'airport',fx:()=>fx.days(-1),text:'Dr Marsh books you on the 11:40 flight to Kingston. Tobias stays in London and promises to check every fact you send him. DS Bloom asks for your phone number "in case anything comes up".\nYou land in the evening. A hotel room near the airport: your first night on your own money.',next:'k1'};
+/* KINGSTON */
+N.k1={bg:'taxi',snap:'kingston',text:'<b>Norman Manley International Airport, Kingston, Jamaica.</b> The air is hot and heavy, even in the evening. Outside the terminal, a man in a cricket cap holds up a piece of cardboard with your name on it. Tobias has organised a driver – for tonight only.',next:'k2'};
+N.k2={bg:'taxi',char:'desmond',expr:'laughing',who:'desmond',fx:()=>fx.meet('desmond'),text:'Desmond Clarke. Welcome to Jamaica. First time? I can tell.\nSo, where to?\n<i>You show him the postcard.</i>\nEmancipation Park, easy. But "the woman who counts it again"… that sounds like the university to me. History department, up at Mona. Tomorrow morning – tonight you sleep.',next:'k3'};
+N.k3={type:'slider',then:'THEN: Port Royal and Kingston harbours, engraving from 1774',thenImg:'assets/then_kingston_1774.webp',thenPos:'50% 60%',credit:'Plate XI from Edward Long, The History of Jamaica, vol. II (London 1774), engraved by P. Mazell. Public domain. Image: Wellcome Collection.',now:'NOW: Kingston harbour today (AI image)',nowImg:'assets/now_kingston.webp',nowPos:'50% 60%',noteWho:'A message from Tobias:',note:'Look at the small print under the old picture. Edward Long was a plantation owner in Jamaica, and his <i>History of Jamaica</i> defended slavery and described Africans in openly racist terms. So this view of Kingston was made by – and for – the people who profited. Same problem as our 1950s label: always ask who made a picture, and for whom.',cap:'The road from the airport runs along the narrow strip of land between the sea and the harbour. Across the water: Kingston. Drag the slider: the same view, 250 years apart. In 1774, ships carried sugar from here to Britain – and brought enslaved Africans to the island.',next:'k4'};
+N.k4={type:'ask3',bg:'taxi',char:'desmond',intro:'Next morning, on the way to the university. You can ask Desmond three questions.',qs:[
+  {label:'"Why do you drive on the left here?"',r:'Same as England. Jamaica was a British colony for more than three hundred years – from 1655 to 1962. The cars still remember.',expr:'laughing'},
+  {label:'"Is the King still your head of state?"',r:'King Charles, yes. On paper. Politicians keep promising us a republic. Every election, a new promise. We\'ll see.',expr:'laughing'},
+  {label:'"Does your family have stories from the time of slavery?"',r:'Everybody here has. My great-great-grandmother was born on an estate in St Thomas, east of here. That\'s all we know. No papers. The owners kept the papers.',fx:()=>{fx.trust('desmond',1);fx.flag('desmondFamily')},expr:'serious'},
+  {label:'"Is it dangerous here?"',r:'Dangerous? You\'ve been here twelve hours. Every city is dangerous if you only read the news about it.',fx:()=>fx.trust('desmond',-1),expr:'annoyed'},
+  {label:'"What do people here think about Britain today?"',r:'Mixed. My nephew wants [[reparations]] – money from London. Me? I want Jamaicans to fix Jamaica. But ask the professor, she\'ll tell you different.',fx:()=>fx.flag('desmondView'),expr:'serious'}],next:'k5'};
+N.k5={bg:'taxi',char:'desmond',expr:'laughing',who:'desmond',type:'choice',text:'Here we are. Listen – if you need a car today, I drive you everywhere. A hundred and twenty pounds for the whole day. Or you take the buses. Cheap, but slow. You\'ll lose a day, I promise you.',opts:[
+  {label:'Hire Desmond for the day (−£120)',go:'k6',fx:()=>{fx.money(-120,'driver');fx.flag('hired')}},
+  {label:'Take the buses (−1 day)',go:'k6',fx:()=>fx.days(-1)}]};
+N.k6={bg:'uwi',text:'The history department is a low building under old mango trees. Inside, it smells of paper and dust. A woman with her locs tied back looks up from a stack of files.',next:'k7'};
+N.k7={bg:'uwi',char:'lewis',expr:'serious',who:'lewis',fx:()=>fx.meet('lewis'),text:'You must be the museum person. Eleanor said you might come. I\'m Andrea Lewis. I teach Caribbean history here.\nShe was here yesterday morning. She left something with me – for our archive.\n<i>On the table between you lies a thick book with a cracked leather cover.</i>',type:'choice',opts:[
+  {label:'"Can I take the ledger back to London?"',go:'k7a',fx:()=>fx.trust('lewis',-1)},
+  {label:'"What exactly is this book?"',go:'k7b',fx:()=>fx.trust('lewis',1)},
+  {label:'"Did Eleanor say where she was going next?"',go:'k7c'}]};
+N.k7a={bg:'uwi',char:'lewis',expr:'serious',who:'lewis',text:'Back? This book has been in England for a hundred and ninety years. It can wait ten minutes while you sit down and read it.',next:'k8'};
+N.k7b={bg:'uwi',char:'lewis',expr:'warm',who:'lewis',text:'Good question. Most people ask "how much is it worth". It\'s an [[estate]] ledger – the account book of a sugar plantation. Who worked there, what was produced, what was paid. Sit down, I\'ll show you.',next:'k8'};
+N.k7c={bg:'uwi',char:'lewis',expr:'serious',who:'lewis',text:'She said you would ask that first. She also said: "Tell them to read before they run." So – read.',next:'k8'};
+N.k8={type:'sheet',bg:'uwi',html:()=>`<div class="kicker">The Ashcombe ledger (fictional entry)</div><div class="doc old"><b>MOUNT ASHCOMBE ESTATE</b><br>[[parish|Parish]] of St Thomas-in-the-East, Jamaica<br><br>Return of slaves, 1832 ........... 214<br>Claim for [[compensation]] under the Act of 1833<br>Awarded to: Josiah Ashcombe, Esq., of Bath<br>Paid: 1836 ........ £ 4,066</div>
+<p>Inside the back cover, a sheet of new paper is folded twice.</p>`,next:'k9'};
+N.k9={bg:'uwi',char:'lewis',expr:'serious',who:'lewis',fx:()=>fx.card('In 1833 Britain paid £20 million – about 40% of all government spending that year – to slave owners. The enslaved received nothing.'),text:'In 1833 Parliament abolished slavery in most of the Empire. But the government didn\'t pay the enslaved people a penny. It paid the <i>owners</i> – for their "lost property". Twenty million pounds: about forty per cent of everything the government spent that year.\nJosiah lived in Bath. He was what we call an [[absentee owner]]. About nineteen pounds per person. He probably never saw this place.',next:'k10'};
+N.k10={type:'fact',bg:'uwi',intro:'Dr Lewis turns her laptop towards you. "Look what\'s going round under Eleanor\'s video. Most of it is true. That\'s the dangerous part."',
+  acct:'@HistoryInAMinute · 1.2M followers',
+  lines:['In 1833 Britain paid £20 million to end slavery in its colonies.','Josiah Ashcombe got £4,066 for the 214 people on his estate.','The money went to the people who had been enslaved, to start a new life.','Britain only finished paying off the loan for it in 2015.'],
+  wrong:2,q2:'What should the post say instead?',fixes:['The money went to the slave owners and the people they owed money to.','The money went to the Jamaican government.','The money went to the British Treasury.'],okFix:0,
+  expl:'The compensation went to owners and their [[creditor|creditors]] – the people who had been enslaved received nothing. The other three sentences are correct.',next:'k11'};
+N.k11={type:'sheet',bg:'uwi',fx:()=>{fx.susp(-1,'proof: Eleanor\'s handwriting, dated yesterday');fx.card('Josiah Ashcombe lived in Bath and never saw Jamaica: an absentee owner, paid £4,066 for 214 people.')},html:()=>`<div class="kicker">The folded sheet inside the back cover</div><div class="doc"><div class="hand">He lived in Bath. He never saw Jamaica.<br>He got £4,066 for 214 people. They got nothing.<br>"Sorry" is not enough. – E., Kingston, Thursday</div></div><p>Dated yesterday – while you were still in London. Proof for DS Bloom that someone else is doing this.</p>`,next:'k12'};
+N.k12={type:'order',bg:'uwi',kicker:'Dr Lewis\'s lecture notes',
+  ctx:()=>`<div class="doc">The Slavery Abolition Act was passed in <b>1833</b>. But freedom did not begin when it came into force on 1 August <b>1834</b>: children under six were freed, but everyone older became an "[[apprenticeship|apprentice]]" and still had to work without pay for their former owners – up to forty-five hours a week. Protests in the colonies and in Britain ended the system for everyone on 1 August <b>1838</b>, still celebrated as Emancipation Day. Jamaica became independent in <b>1962</b>. And the loan the government took out to pay the owners? Paid back in <b>2015</b>.</div>`,
+  q:'Tobias needs a timeline for the exhibition. Tap the events in the right order, earliest first.',
+  items:['Parliament passes the Slavery Abolition Act','Slavery officially ends – but "apprenticeship" begins','Full freedom for all formerly enslaved people','Jamaica becomes independent','Britain finishes paying back the loan for the compensation'],next:'k13'};
+N.k13={bg:'uwi',char:'lewis',expr:'serious',who:'lewis',text:'Eleanor asked me one more thing: where Mount Ashcombe was. The estate. She wanted to see it. I gave her directions – the same I\'ll give you.\nNobody from that family has ever been there. Not even Josiah.',next:'k14'};
+N.k14={type:'map',kicker:'Find Mount Ashcombe',intro:()=>(S.flags.hired?'Desmond is waiting outside with the engine running. He reads the directions out loud.':'You find a taxi. The driver reads the directions out loud.')+' Tap the place on the map where the estate must be. <b>One try</b> – a wrong turn costs fuel.',
+  dir:'"Go east from Kingston along the coast road. Pass the place where the Blue Mountains come down to the sea. The estate is just inland, a few miles before the last town on the coast – the main town of St Thomas – before the island\'s eastern tip."',
+  target:{x:845,y:300,r:62},next:'est0'};
+N.est0={bg:'estate',fx:()=>{fx.days(-1);if(!S.flags.hired)fx.money(-40,'taxi')},text:'Two hours east, then a dirt road into the cane fields. It costs you a day.',next:'est1'};
+N.est1={type:'slider',then:'THEN: Mount Ashcombe great house and sugar works, 1830s',now:'NOW: the ruins in the cane fields',nowImg:'assets/bg_estate.webp',cap:'Drag the slider. The great house is a ruin now. Sugar cane still grows around it.',next:'est2'};
+N.est2={bg:'estate',char:'desmond',expr:'serious',who:'desmond',fx:()=>{fx.trust('desmond',1);fx.card('Desmond\'s great-great-grandmother was born on a plantation in St Thomas. "The owners kept the papers."')},text:()=>S.flags.desmondFamily?'<i>Desmond walks slowly through the long grass to the old walls. For a while he says nothing.</i>\nMy great-great-grandmother could have worked here. Or on the next estate. We will never know. The owners kept the papers – and the papers went to London.\nThank you for bringing me here.':'<i>Desmond came along – "I\'m not letting a tourist walk around St Thomas alone." He walks through the long grass to the old walls.</i>\nYou know – my great-great-grandmother was born on an estate out here. Maybe this one. We\'ll never know. The owners kept the papers.',next:'k15'};
+N.k15={type:'research',bg:'park',kicker:'Back in Kingston · Emancipation Park, evening',intro:'Tobias messages you: "For the report I need the statue at the main entrance of the park – what is it called, and who made it? You\'re standing in front of it, but there\'s no sign. Look it up on your tablet. And tell me where you found it."',
+  f:[{l:'Name of the statue',ok:s=>/redemption/i.test(s)},{l:'Artist',ok:s=>/facey/i.test(s)}],
+  srcs:[{l:'An official site (park, government, national library, museum)',b:20,r:'An official source – perfect, I can cite that.'},{l:'A newspaper',b:20,r:'A newspaper – good, I can cite that.'},{l:'Wikipedia',b:0,r:'Wikipedia is fine for a first look. Next time, follow its sources.'},{l:'A blog or social media',b:0,r:'Hmm. I\'ll check it again myself before I print it.'}],
+  answer:'"Redemption Song" by Laura Facey, unveiled in 2003. The name comes from Bob Marley\'s song.',next:'k16'};
+N.k16={bg:'park',char:'lewis',expr:'serious',who:'lewis',type:'choice',text:'<i>Dr Lewis meets you at the park. She has brought the ledger, wrapped in cloth.</i>\nSo. You\'ve read it. You\'ve seen the estate. Eleanor left the ledger with me, but legally it still belongs to her family\'s loan to your museum. It\'s your decision now, {name}. What happens to it?',opts:[
+  {label:'Leave it here, in the university archive. It belongs to Jamaica.',go:'k16a',fx:()=>{S.obj.ledger='returned';fx.trust('lewis',1);fx.trust('desmond',1)}},
+  {label:'Take it back to London (+£150 bonus)',go:'k16b',fx:()=>{S.obj.ledger='london';fx.money(150,'museum bonus');fx.trust('lewis',-1)}},
+  {label:'Suggest a third way: scan it together and share it (−1 day, +£50)',go:'k16c',need:()=>S.trust.lewis>=2,needTxt:'Dr Lewis doesn\'t trust you enough yet for this.',fx:()=>{S.obj.ledger='shared';fx.days(-1);fx.money(50,'partial bonus');fx.trust('lewis',1)}}]};
+N.k16a={bg:'park',char:'lewis',expr:'warm',who:'lewis',text:'<i>For a moment she doesn\'t say anything.</i>\nThank you. Do you know how many students will read this book now? Not behind glass in London – here, where those 214 people lived.\nYour museum won\'t like it. But you did the right thing – I think you know that.',next:'k17'};
+N.k16b={bg:'park',char:'lewis',expr:'serious',who:'lewis',text:'Of course. It goes back to London. It always does.\n<i>She hands you the book without looking at you.</i>\nTell your museum to write the 214 names on the label. At least that.',next:'k17'};
+N.k16c={bg:'park',char:'lewis',expr:'warm',who:'lewis',text:'A digital copy for everyone, the original shared between two archives… That\'s more work than either of the easy answers.\nAll right. We start tomorrow at seven. Bring coffee.\n<i>The next day you scan 312 pages. Your museum agrees – for half the bonus.</i>',next:'k17'};
+N.k17={type:'sheet',bg:'park',fx:()=>{if(S.flags.lied){fx.susp(1,'the café CCTV shows you with Eleanor');fx.trust('bloom',-1)}},html:()=>`<div class="kicker">Social media · 2 hours ago</div><h2>#ReturnToSender</h2><div class="video"><div class="views">891,000 views</div><p>Two tall bronze figures looking up at the sky. The same voice:</p><p>"Two hundred and fourteen people. My family got paid for them. They got nothing. Tonight two things leave Kingston. One is me."</p></div>${S.flags.lied?'<div class="fb no"><b>A message from DS Bloom:</b> "We found the café CCTV from last Tuesday. You and Eleanor Ashcombe at one table, forty minutes. You told me you\'d never heard of her."</div>':''}`,next:'k18'};
+N.k18={bg:'park',type:'choice',text:'Underneath the video, thousands of comments. Some people are asking you – the museum intern from the news – to say something. What do you do?',opts:[
+  {label:'Reply under the video: "Eleanor, where are you? Let\'s talk."',go:'k18a',fx:()=>fx.susp(1,'public contact with a suspect')},
+  {label:'Send the link to DS Bloom',go:'k18b',fx:()=>fx.trust('bloom',1)},
+  {label:'Do nothing',go:'k19'}]};
+N.k18a={bg:'park',char:'bloom',expr:'suspicious',who:'bloom',text:'<i>Twenty minutes later, your phone rings.</i>\nDid you just contact a suspect in public, under a video with nearly a million views? Please don\'t help her. And please don\'t help me suspect you.',next:'k19'};
+N.k18b={bg:'park',char:'bloom',expr:'neutral',who:'bloom',text:'<i>A message from DS Bloom:</i> Thanks. Statue in Emancipation Park, filmed yesterday. Matches the date in the ledger. That\'s useful.',next:'k19'};
+N.k19={type:'opinion',bg:'taxi',q:'Should Britain pay reparations for slavery?',opts:[
+  {label:'Yes – money to Caribbean states',who:'desmond',r:'Money to who? The government? I\'ve seen what happens to money here. Build schools, build hospitals, fine. Cheques to politicians, no.'},
+  {label:'An official apology and investment in schools and health',who:'desmond',r:'An apology costs nothing, so it\'s the least they can do. The investment – maybe. But we decide where it goes, not London.'},
+  {label:'No – people alive today are not responsible',who:'desmond',r:'That\'s what I used to say. Then the professor told me: "The British state paid back that loan until 2015. It\'s still the same state." Hard to argue with her.'},
+  {label:'Families like the Ashcombes should pay',who:'desmond',r:'Ha! Then everyone in England would have to look up their great-great-grandfather. Many would get a surprise. Your Eleanor already did.'}],next:'k20'};
+N.k20={bg:'taxi',char:'tobias',expr:'friendly',who:'tobias',text:()=>`<i>A message from Tobias:</i> Report received – ${S.facts.ok} verified facts. Your money: <b>£${S.budget}</b>. Your rent: £850. ${S.budget>=850?'You\'re fine – for now.':'You\'re not there yet.'}\nFunny, isn't it? Everyone in this story is counting money. The owners in 1836, the Treasury in 2018, the collector… and now you.`,next:'route'};
+N.route={type:'route',bg:'airport',fx:()=>fx.flag('routeShown')};
+N.end={type:'result'};
+
+/* ---------- render ---------- */
+const stage=document.getElementById('stage'),bar=document.getElementById('bar');
+let curChar=null;
+function renderBar(){
+  if(['cold1','cold2','name'].includes(S.node)||!S.name){bar.innerHTML='<span class="ttl">Return to Sender</span><span class="stat">prototype · London + Kingston</span><button id="rst">Restart</button>';bindBar();return}
+  bar.innerHTML=`<span class="ttl">Return to Sender</span><span class="stat" title="Budget">£${S.budget}</span><span class="stat">${S.days} days</span><span class="stat">Suspicion <span class="pips">${[0,1,2,3,4].map(i=>`<span class="pip ${i<S.susp?'on':''}"></span>`).join('')}</span></span><span class="stat">✔ ${S.facts.ok}/${S.facts.asked}</span>${S.debt?`<span class="stat" style="color:var(--bad)">debt £${S.debt}</span>`:''}<span class="stat soft">rent due: £850</span><button id="pp">Passport</button><button id="ev">Evidence (${S.cards.length})</button><button id="rst">Restart</button>`;bindBar()}
+function bindBar(){
+  const pp=document.getElementById('pp');if(pp)pp.onclick=passport;
+  const ev=document.getElementById('ev');if(ev)ev.onclick=evidence;
+  document.getElementById('rst').onclick=()=>overlay(`<h2>Start again?</h2><p>All progress in this prototype will be lost.</p><div class="btns"><button class="btn" data-x>Cancel</button><button class="btn main" id="yes">Start again</button></div>`,o=>{o.querySelector('#yes').onclick=()=>{S=fresh();o.remove();go('cold1')}})}
+function overlay(html,bind){const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="panel">${html}</div>`;document.body.appendChild(o);o.addEventListener('click',e=>{if(e.target===o||e.target.hasAttribute('data-x'))o.remove()});if(bind)bind(o);return o}
+function passport(){const ps=Object.keys(S.trust);overlay(`<div class="kicker">Passport</div><h2>${esc(S.name)}'s stamps</h2>${ps.length?`<div class="stamps">${ps.map(p=>`<div class="st">${stampSvg(p,S.trust[p])}<div><b>${esc(CH[p].n)}</b></div><div class="src">${['no trust','a little trust','trusts you','trusts you fully'][S.trust[p]]}</div></div>`).join('')}</div>`:'<p>No stamps yet.</p>'}<div class="btns"><button class="btn main" data-x>Close</button></div>`)}
+function evidence(){overlay(`<div class="kicker">Evidence cards</div><h2>What you can prove</h2>${S.cards.length?S.cards.map(c=>`<div class="card">${fmt(c)}</div>`).join(''):'<p>No evidence cards yet.</p>'}<div class="btns"><button class="btn main" data-x>Close</button></div>`)}
+function setBg(k){const b=BG[k]||BG.dark;let el=stage.querySelector('.bg');if(!el){el=document.createElement('div');el.className='bg';stage.appendChild(el)}el.style.background=b.img?`${b.c} url(${b.img}) ${b.pos[0]*100}% ${b.pos[1]*100}%/cover no-repeat`:b.c;el.innerHTML=b.l?`<span class="ph">placeholder: ${b.l}</span>`:'';curBg=k;if(b.overlay==='cctv'){const [lx,ly]=imgPt(0.589,0.258);el.innerHTML=`<div class="cctv"><div class="scan"></div><div class="ts">CAM 04 · BASEMENT · <span id="tsec">02:14:07</span></div><div class="rec"><i></i>REC</div><div class="led" style="left:${lx-14}px;top:${ly-14}px"></div></div>`;let t=7;clearInterval(window.__ts);window.__ts=setInterval(()=>{const e=document.getElementById('tsec');if(!e){clearInterval(window.__ts);return}t=(t+1)%60;e.textContent='02:14:'+String(t).padStart(2,'0')},1000)}}
+let curBg='';
+function imgPt(ix,iy){const b=BG[curBg];const W=stage.clientWidth,H=stage.clientHeight;if(!b||!b.img)return [ix*W,iy*H*0.6];const sc=Math.max(W/1536,H/1024),dw=1536*sc,dh=1024*sc;return [(W-dw)*b.pos[0]+ix*dw,(H-dh)*b.pos[1]+iy*dh]}
+function setChar(id,expr,side){let el=stage.querySelector('.char');if(!el){el=document.createElement('div');el.className='char r';stage.appendChild(el)}
+  if(!id){el.classList.remove('on');curChar=null;stage.classList.remove('wc');return}
+  stage.classList.add('wc');
+  const key=id+(expr||'');if(curChar===key){el.classList.add('on');return}
+  const c=CH[id];const src=c.img&&(c.img[expr]||c.img.neutral);curChar=key;
+  if(!src){el.className='char '+(side||'r');el.innerHTML=fig(id,expr);requestAnimationFrame(()=>el.classList.add('on'));return}
+  const im=new Image();im.alt=c.n;im.onload=()=>{if(curChar!==key)return;el.classList.remove('on');setTimeout(()=>{if(curChar!==key)return;el.className='char im '+(side||'r');el.innerHTML='';el.appendChild(im);placeChar();requestAnimationFrame(()=>el.classList.add('on'))},el.innerHTML?180:0)};im.src=src}
+function clearUI(){stage.querySelectorAll('#box,.panel,.hs,.title').forEach(e=>e.remove())}
+function box(html){const b=document.createElement('div');b.id='box';b.innerHTML=html;stage.appendChild(b);return b}
+function panel(html){const p=document.createElement('div');p.className='panel';p.innerHTML=html;stage.appendChild(p);return p}
+const whoTag=w=>w?`<div class="who">${esc(CH[w].n)}</div>`:'';
+
+function go(id,nofx){const n=N[id];if(!n){console.error('missing node',id);return}
+  if(n.snap&&!nofx){S.stop=n.snap;S.node=id;const c=JSON.parse(JSON.stringify(S));delete c.snaps;S.snaps[n.snap]=c}
+  S.node=id;if(n.fx&&!nofx)n.fx();
+  if(S.susp>=5){S.node='collapse';S.collapse='susp'}else if(S.days<=0){S.node='collapse';S.collapse='days'}else if(S.budget<0){S.node='collapse';S.collapse='money'}
+  save();render()}
+function next(n){return ()=>go(typeof n.next==='function'?n.next():n.next)}
+
+function render(){clearUI();renderBar();const id=S.node,n=N[id];
+  if(id==='collapse')return renderCollapse();
+  if(!n){go('cold1');return}
+  setBg(n.bg||(n.type==='postcard'||n.type==='slider'?'dark':'dark'));
+  const t=n.type||(n.opts?'choice':'say');
+  if(!['say','choice','ask3','opinion'].includes(t))setChar(null);
+  ({say:rSay,choice:rChoice,name:rName,sheet:rSheet,quiz:rQuiz,typeq:rType,writeq:rWrite,hotspot:rHot,postcard:rPost,slider:rSlider,ask3:rAsk,opinion:rOp,result:rResult,highlight:rHigh,map:rMap,fact:rFact,order:rOrder,research:rResearch,route:rRoute})[t](n)}
+function rSay(n){setChar(n.char,n.expr);const b=box(`${n.who?whoTag(n.who):''}${paras(n.text)}<div class="btns"><button class="btn main" id="nx">Continue</button></div>`);b.querySelector('#nx').onclick=next(n);b.querySelector('#nx').focus({preventScroll:true})}
+function rChoice(n){setChar(n.char,n.expr);const opts=n.opts.filter(o=>!o.if||o.if());const b=box(`${n.who?whoTag(n.who):''}${paras(n.text)}<div class="btns">${opts.map((o,i)=>{const no=o.need&&!o.need();return `<button class="btn opt" data-i="${i}" ${no?'disabled':''}>${fmt(typeof o.label==='function'?o.label():o.label)}${no?`<br><small>${esc(o.needTxt||'')}</small>`:''}</button>`}).join('')}</div>`);
+  b.querySelectorAll('[data-i]').forEach(x=>x.onclick=()=>{const o=opts[+x.dataset.i];S.log.push(id(n)+': '+x.textContent);if(o.fx)o.fx();go(o.go)})}
+const id=n=>Object.keys(N).find(k=>N[k]===n);
+function rName(){setBg('title');setChar(null);const p=panel(`<div class="kicker">You are the new intern at the Hartwell Museum</div><h2>What's your name?</h2><p>Type the name you want to play with. (Pairs: choose one together.)</p><input type="text" id="nm" maxlength="24" autocomplete="off" value="${esc(S.name)}"><div class="btns"><button class="btn main" id="nx" disabled>Start</button></div>`);
+  const i=p.querySelector('#nm'),bt=p.querySelector('#nx');i.oninput=()=>bt.disabled=!i.value.trim();bt.disabled=!i.value.trim();bt.onclick=()=>{S.name=i.value.trim();go('brief1')};i.onkeydown=e=>{if(e.key==='Enter'&&i.value.trim())bt.click()}}
+function rSheet(n){const p=panel(`${fmt(n.html)}<div class="btns"><button class="btn main" id="nx">${n.btn||'Continue'}</button></div>`);p.querySelector('#nx').onclick=next(n)}
+function answered(n){return S.texts['a_'+id(n)]}
+function rQuiz(n){const k=id(n),done=answered(n);const p=panel(`${n.ctx?fmt(n.ctx):''}<div class="q">${fmt(n.q)}</div><div class="btns">${n.opts.map((o,i)=>`<button class="btn opt" data-i="${i}" ${done?'disabled':''}>${fmt(o)}</button>`).join('')}</div><div id="fbk"></div>`);
+  const show=(i)=>{const ok=i===n.ok;p.querySelector('#fbk').innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${ok?'Verified. +£50':'Not quite – no fee for this one.'}</b><br>${ok?'':'Right answer: <b>'+fmt(n.opts[n.ok])+'</b><br>'}${fmt(n.expl)}</div><div class="btns"><button class="btn main" id="nx">Continue</button></div>`;p.querySelector('#nx').onclick=next(n);p.querySelectorAll('[data-i]').forEach(b=>{b.disabled=true;if(+b.dataset.i===n.ok)b.style.borderColor='var(--ok)'});p.querySelector('#fbk').scrollIntoView({block:'nearest'})};
+  if(done!==undefined)show(+done.i);
+  p.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;S.texts['a_'+k]={i};fact(i===n.ok);save();renderBar();show(i)})}
+function rType(n){const k=id(n),done=answered(n);const p=panel(`${n.ctx?fmt(n.ctx):''}<div class="q">${fmt(n.q)}</div><input type="text" id="ans" ${n.num?'inputmode="numeric"':''} autocomplete="off" value="${done?esc(done.v):''}" ${done?'disabled':''}><div class="btns"><button class="btn main" id="chk" ${done?'disabled':''}>Check</button></div><div id="fbk"></div>`);
+  const show=(v,ok)=>{p.querySelector('#fbk').innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${ok?'Verified. +£50':'Not quite – no fee for this one.'}</b><br>${ok?'':'Answer: <b>'+esc(n.answer)+'</b><br>'}${fmt(n.expl)}</div><div class="btns"><button class="btn main" id="nx">Continue</button></div>`;p.querySelector('#nx').onclick=next(n)};
+  if(done)show(done.v,done.ok);
+  const i=p.querySelector('#ans');p.querySelector('#chk').onclick=()=>{const v=i.value.trim();if(!v)return;const ok=n.accept(v);S.texts['a_'+k]={v,ok};fact(ok);i.disabled=true;p.querySelector('#chk').disabled=true;save();renderBar();show(v,ok)};i.onkeydown=e=>{if(e.key==='Enter')p.querySelector('#chk').click()}}
+function rWrite(n){const k=id(n),done=answered(n);const p=panel(`${n.ctx?fmt(n.ctx):''}<div class="q">${fmt(n.q)}</div><textarea id="ans" ${done?'disabled':''}>${done?esc(done.v):''}</textarea><div class="src" id="wc">0 words · ${esc(n.hint||'')}</div><div class="btns"><button class="btn main" id="chk" ${done?'disabled':''}>Send to Tobias</button></div><div id="fbk"></div>`);
+  const ta=p.querySelector('#ans'),wc=p.querySelector('#wc');const cnt=()=>{const w=ta.value.trim()?ta.value.trim().split(/\s+/).length:0;wc.textContent=w+' words · '+(n.hint||'')};ta.oninput=cnt;cnt();
+  const show=(ok)=>{p.querySelector('#fbk').innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${ok?'Verified. +£50':'Tobias: "I can\'t verify this yet – something important is missing."'}</b><br>Compare with Tobias's version: <i>${esc(n.model)}</i></div><div class="btns"><button class="btn main" id="nx">Continue</button></div>`;p.querySelector('#nx').onclick=next(n)};
+  if(done)show(done.ok);
+  p.querySelector('#chk').onclick=()=>{const v=ta.value.trim();if(v.split(/\s+/).length<4)return;const ok=n.check(v);S.texts['a_'+k]={v,ok};fact(ok);ta.disabled=true;p.querySelector('#chk').disabled=true;save();renderBar();show(ok)}}
+function rHot(n){const k=id(n);S.hs[k]=S.hs[k]||[];setChar(null);const b=box(`<p>${fmt(n.intro)}</p><div id="hst"></div><div class="btns"><button class="btn main" id="nx" ${S.hs[k].length<n.spots.length?'disabled':''}>Pick up the postcard</button></div>`);
+  const upd=()=>{b.querySelector('#nx').disabled=S.hs[k].length<n.spots.length};
+  n.spots.forEach((s,i)=>{const h=document.createElement('button');h.className='hs'+(S.hs[k].includes(i)?' found':'');const [px,py]=imgPt(s.x/100,s.y/100);h.style.left=(px-29)+'px';h.style.top=(py-29)+'px';h.textContent=S.hs[k].includes(i)?'✓':'?';h.setAttribute('aria-label','clue '+(i+1));
+    h.onclick=()=>{if(!S.hs[k].includes(i)){S.hs[k].push(i);if(s.fx)s.fx();h.classList.add('found');h.textContent='✓';save();renderBar();if(S.susp>=5){go(k);return}}b.querySelector('#hst').innerHTML=`<div class="fb">${fmt(s.t)}</div>`;upd()};stage.appendChild(h)});
+  b.classList.add('top');b.querySelector('#nx').onclick=next(n)}
+function rPost(n){setBg('dark');const p=panel(`${n.pre?`<p>${fmt(n.pre)}</p>`:''}<div class="kicker">A postcard · tap to turn it over</div><div class="pc" id="pc"><div class="in"><div class="f" style="background:linear-gradient(135deg,#1d4f9c,#c8302b);display:flex;align-items:flex-end"><span class="ph" style="margin:12px;background:rgba(255,255,255,.88);font:600 13px Archivo,sans-serif;padding:5px 8px;border-radius:6px">placeholder: ${esc(n.front)}</span></div><div class="b"><div class="msg hand">${n.msg}</div><div><div class="stampbox">${esc(n.stamp)}</div><div class="hand" style="font-size:20px;margin-top:20px">Hartwell Museum<br>The Intern<br>London</div></div></div></div></div><div class="btns"><button class="btn main" id="nx" disabled>Continue</button></div>`);
+  const pc=p.querySelector('#pc'),nx=p.querySelector('#nx');pc.onclick=()=>{pc.classList.toggle('flip');nx.disabled=false};nx.onclick=next(n)}
+function rSlider(n){setBg('dark');const p=panel(`<div class="kicker">Then / Now</div><p>${fmt(n.cap)}</p><div class="tn"><div class="lay now" style="background:${n.nowImg?`#2e6f95 url(${n.nowImg}) ${n.nowPos||'50% 50%'}/cover no-repeat`:'linear-gradient(135deg,#7fb3d5,#2e6f95)'}"><span>${n.nowImg?'':'placeholder · '}${esc(n.now)}</span></div><div class="lay then" id="th" style="background:${n.thenImg?`#d8c7a0 url(${n.thenImg}) ${n.thenPos||'50% 50%'}/cover no-repeat`:'linear-gradient(135deg,#d8c7a0,#8a6f45)'};clip-path:inset(0 50% 0 0)"><span>${n.thenImg?'':'placeholder · '}${esc(n.then)}</span></div></div>${n.credit?`<div class="src">${esc(n.credit)}</div>`:''}${n.note?`<div class="fb" style="margin-top:10px"><b>${esc(n.noteWho||'')}</b> ${fmt(n.note)}</div>`:''}<input type="range" id="sl" min="0" max="100" value="50" aria-label="Then and now"><div class="btns"><button class="btn main" id="nx">Continue</button></div>`);
+  const sl=p.querySelector('#sl'),th=p.querySelector('#th');sl.oninput=()=>th.style.clipPath=`inset(0 ${100-sl.value}% 0 0)`;p.querySelector('#nx').onclick=next(n)}
+function rAsk(n){const k=id(n);S.asked[k]=S.asked[k]||[];const asked=S.asked[k];setChar(n.char,'neutral');
+  const list=()=>{const b=box(`<p>${fmt(n.intro)} <b>(${asked.length}/3)</b></p><div class="btns">${n.qs.map((q,i)=>`<button class="btn opt ${asked.includes(i)?'done':''}" data-i="${i}" ${asked.includes(i)||asked.length>=3?'disabled':''}>${fmt(q.label)}</button>`).join('')}</div>${asked.length>=3?'<div class="btns"><button class="btn main" id="nx">Continue</button></div>':''}`);
+    b.querySelectorAll('[data-i]').forEach(x=>x.onclick=()=>{const i=+x.dataset.i,q=n.qs[i];asked.push(i);if(q.fx)q.fx();save();renderBar();clearUI();setChar(n.char,q.expr);const a=box(`${whoTag(n.char)}${paras(q.r)}<div class="btns"><button class="btn main" id="bk">Continue</button></div>`);a.querySelector('#bk').onclick=()=>{clearUI();list()}});
+    const nx=b.querySelector('#nx');if(nx)nx.onclick=next(n)};list()}
+function rOp(n){const k=id(n),done=S.texts['o_'+k];setChar(null);
+  if(done!==undefined){const o=n.opts[done];setChar(o.who,'neutral');const b=box(`${whoTag(o.who)}${paras(o.r)}<div class="btns"><button class="btn main" id="nx">Continue</button></div>`);b.querySelector('#nx').onclick=next(n);return}
+  const p=panel(`<div class="kicker">Your opinion · there is no right or wrong answer here</div><h2>${fmt(n.q)}</h2><div class="btns">${n.opts.map((o,i)=>`<button class="btn opt" data-i="${i}">${fmt(o.label)}</button>`).join('')}</div>`);
+  p.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;S.texts['o_'+k]=i;S.opinions=S.opinions.filter(x=>x.q!==n.q);S.opinions.push({q:n.q,a:n.opts[i].label});save();render()})}
+function renderCollapse(){setBg('dark');setChar(null);const why={susp:['Suspended','DS Bloom has seen enough. Dr Marsh calls you: "I\'m sorry. Until this is cleared up, you\'re suspended. Please come home."'],days:['Too late','The board met without you. Your report never arrived.'],money:['Stranded','Your budget is gone. The museum won\'t send more money.']}[S.collapse];
+  const p=panel(`<div class="kicker">The trip ends here</div><h2>${why[0]}</h2><p>${why[1]}</p><p>But this is only a game. Go back to the start of this stop and try it differently.</p><div class="btns"><button class="btn main" id="re">Try this stop again</button></div>`);
+  p.querySelector('#re').onclick=()=>{const sn=S.snaps[S.stop||'london'];const snaps=S.snaps;S=JSON.parse(JSON.stringify(sn));S.snaps=snaps;go(Object.keys(N).find(k=>N[k].snap===(S.stop||'london')),true);}}
+function rResult(){setBg('title');setChar(null);const ink=Object.values(S.trust).reduce((a,b)=>a+b,0),max=Object.keys(S.trust).length*3;
+  const L={returned:['r','Returned','In the archive of the University of the West Indies'],london:['l','In London','Back in the museum – you took the £150 bonus'],shared:['r','Shared','Scanned and shared by Kingston and London']}[S.obj.ledger]||['x','Undecided',''];
+  const hk=S.route==='hk',free=S.budget-S.debt;
+  const slots=[['The ledger',...L],['The tea caddy',...(hk?['x','Next stop','You follow Eleanor to Hong Kong']:['x','Missed','Eleanor decides alone what happens to it'])],['The Benin plaque',...(hk?['x','Missed','The collector\'s people get there before anyone else…']:['x','Next stop','You race the collector to Benin City'])],['The Punjab map','x','Chapter 2',''],['The key from Jaffa','x','Chapter 2','']];
+  const txt=[`RETURN TO SENDER – prototype result`,`Name: ${S.name}`,`Money: £${S.budget}${S.debt?' (debt to the museum: £'+S.debt+')':''} · rent due: £850 · Days left: ${S.days} · Suspicion: ${S.susp}/5`,`Verified facts: ${S.facts.ok}/${S.facts.asked} · Stamp ink: ${ink}/${max}`,`Ledger: ${L[1]} · Route: ${hk?'Hong Kong (followed Eleanor)':'Benin City (followed the plaque)'}`,``,`Evidence cards:`,...S.cards.map(c=>'- '+c.replace(/<[^>]+>/g,'')),``,`Opinions:`,...S.opinions.map(o=>'- '+o.q+' → '+o.a)].join('\n');
+  const p=panel(`<div class="kicker">End of the prototype</div><h2>Next stop: ${hk?'Hong Kong':'Benin City'}</h2>
+  <h3>Your exhibition plan so far</h3><div class="slots">${slots.map(x=>`<div class="slot ${x[1]}"><b>${x[0]}</b>${x[2]}<br><span class="soft">${x[3]}</span></div>`).join('')}</div>
+  <h3>Your money</h3><div class="chart"><div class="row"><span>Your money${S.debt?' minus your debt':''}</span><div class="track"><div class="fill ${free<850?'red':''}" style="width:${Math.max(4,Math.min(100,free/850*100))}%">£${free}</div></div></div><div class="row"><span>Rent due on the 16th</span><div class="track"><div class="fill" style="width:100%">£850</div></div></div></div><p class="soft">${free>=850?'You could pay your rent today.':'If the trip ended today, you could not pay your rent. '+(S.flags.reprimand?'And Dr Marsh has already written you a warning: "Your expenses are out of control."':'')}</p>
+  <div class="doc">${S.days} days left · Suspicion <b>${S.susp}/5</b> · Verified facts <b>${S.facts.ok}/${S.facts.asked}</b> · Stamp ink <b>${ink}/${max}</b></div>
+  <h3>Evidence cards</h3>${S.cards.map(c=>`<div class="card">${fmt(c)}</div>`).join('')||'<p>none</p>'}
+  <h3>Your opinions</h3>${S.opinions.map(o=>`<p><b>${esc(o.q)}</b><br>${esc(o.a)}</p>`).join('')}
+  <div class="btns"><button class="btn" id="cp">Copy result</button><button class="btn" id="ps">Passport</button><button class="btn main" id="ag">Play again</button></div><div class="src" id="cpm"></div>`);
+  p.querySelector('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(txt);p.querySelector('#cpm').textContent='Copied.'}catch(e){p.querySelector('#cpm').textContent='Copying is blocked here – select the text above instead.'}};
+  p.querySelector('#ps').onclick=passport;p.querySelector('#ag').onclick=()=>{S=fresh();go('cold1')}}
+
+function rHigh(n){const k=id(n),done=answered(n);const sel=new Set(done?done.sel:[]);
+  const p=panel(`<div class="kicker">${fmt(n.kicker||'')}</div><p>${fmt(n.intro)}</p><div class="doc old hl">${n.segs.map((s,i)=>(s.ok||s.tap)?`<span class="seg ${sel.has(i)?'sel':''}" data-s="${i}">${s.t}</span>`:s.t).join('')}<div class="src">${esc(n.src||'')}</div></div><div class="q">${fmt(n.q)}</div><div class="btns"><button class="btn main" id="chk" ${done?'disabled':''}>Check</button></div><div id="fbk"></div>`);
+  const show=(ok)=>{p.querySelectorAll('.seg').forEach(x=>{const s=n.segs[+x.dataset.s];if(s.ok)x.classList.add('right');else if(x.classList.contains('sel'))x.classList.add('wrongsel')});
+    p.querySelector('#fbk').innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${ok?'Verified. +£50':'Not quite – no fee for this one.'}</b><ul>${n.segs.filter(s=>s.ok).map(s=>`<li>${s.e}</li>`).join('')}</ul>${fmt(n.after||'')}</div><div class="btns"><button class="btn main" id="nx">Continue</button></div>`;p.querySelector('#nx').onclick=next(n)};
+  if(done){show(done.ok);return}
+  p.querySelectorAll('.seg').forEach(x=>x.onclick=()=>{const i=+x.dataset.s;if(sel.has(i)){sel.delete(i);x.classList.remove('sel')}else{sel.add(i);x.classList.add('sel')}});
+  p.querySelector('#chk').onclick=()=>{if(!sel.size)return;const picked=[...sel];const wrong=picked.filter(i=>!n.segs[i].ok).length,hit=picked.filter(i=>n.segs[i].ok).length;const ok=wrong===0&&hit>=n.need;S.texts['a_'+k]={sel:picked,ok};fact(ok);p.querySelector('#chk').disabled=true;save();renderBar();show(ok)}}
+
+const ISLAND='60,205 90,170 160,150 230,128 330,125 430,135 540,150 640,165 740,185 840,210 920,240 965,275 950,300 860,322 780,330 700,335 640,350 600,370 560,392 520,365 470,355 420,352 340,330 250,305 180,280 130,262 80,245';
+const TOWNS=[{x:72,y:212,n:'Negril',l:1},{x:232,y:140,n:'Montego Bay',l:1},{x:540,y:162,n:'Ocho Rios',l:1},{x:838,y:220,n:'Port Antonio',l:1},{x:645,y:318,n:'Spanish Town',l:1,dx:-52,dy:-10},{x:705,y:326,n:'Kingston',l:1,big:1,dy:34},{x:255,y:298},{x:430,y:285},{x:560,y:330},{x:862,y:315},{x:925,y:262}];
+function rMap(n){const k=id(n),done=answered(n);
+  const p=panel(`<div class="kicker">${fmt(n.kicker)}</div><p>${fmt(n.intro)}</p><div class="doc hand" style="font-size:22px;line-height:1.3">${fmt(n.dir)}</div>
+  <svg id="mp" viewBox="0 0 1000 440" class="map"><rect width="1000" height="440" fill="#cfe2ef"/><path d="M0 60 Q500 30 1000 70" stroke="#b6d1e3" fill="none" stroke-width="2"/><polygon points="${ISLAND}" fill="#eadfbf" stroke="#7a6a48" stroke-width="3"/>
+  <g opacity=".55">${[[760,255],[790,240],[820,262],[775,280],[805,282],[740,272]].map(([x,y])=>`<path d="M${x-18} ${y+12} L${x} ${y-12} L${x+18} ${y+12}Z" fill="#8a7a55"/>`).join('')}</g><text x="780" y="304" font-family="Archivo" font-size="16" font-style="italic" fill="#5b4c2f" text-anchor="middle">Blue Mountains</text>
+  ${TOWNS.map(t=>`<circle cx="${t.x}" cy="${t.y}" r="${t.big?9:6}" fill="#1d2430"/>${t.l?`<text x="${t.x+(t.dx||0)}" y="${t.y+(t.dy||-14)}" font-family="Archivo" font-weight="700" font-size="18" text-anchor="middle" fill="#1d2430">${t.n}</text>`:''}`).join('')}
+  <text x="500" y="420" font-family="Archivo" font-size="22" font-weight="800" fill="#1d4f9c" text-anchor="middle" letter-spacing="6">CARIBBEAN SEA</text><g transform="translate(940 60)"><path d="M0 -26 L8 4 L0 -2 L-8 4Z" fill="#1d2430"/><text y="24" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="16">N</text></g><g id="mk"></g></svg><div id="fbk"></div>`);
+  const svg=p.querySelector('#mp'),mk=p.querySelector('#mk');const T=n.target;
+  const show=(c,ok)=>{mk.innerHTML=`<circle cx="${T.x}" cy="${T.y}" r="${T.r}" fill="rgba(31,122,77,.18)" stroke="#1f7a4d" stroke-width="3" stroke-dasharray="8 6"/><text x="${T.x}" y="${T.y+T.r+22}" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="17" fill="#1f7a4d">Mount Ashcombe</text>${c?`<g transform="translate(${c.x} ${c.y})"><path d="M0 0 C-14 -20 -14 -34 0 -38 C14 -34 14 -20 0 0Z" fill="#c8302b" stroke="#fff" stroke-width="2"/></g>`:''}`;
+    p.querySelector('#fbk').innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${ok?'Found it. Verified. +£50':'Wrong turn – it costs you fuel (−£20).'}</b><br>The estate lies inland, east of the Blue Mountains and just before Morant Bay, the main town of the parish of St Thomas.</div><div class="btns"><button class="btn main" id="nx">Drive there</button></div>`;p.querySelector('#nx').onclick=next(n)};
+  if(done){show(done.c,done.ok);return}
+  svg.addEventListener('click',e=>{if(answered(n))return;const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const c=pt.matrixTransform(svg.getScreenCTM().inverse());const ok=Math.hypot(c.x-T.x,c.y-T.y)<=T.r;S.texts['a_'+k]={c:{x:c.x,y:c.y},ok};fact(ok);if(!ok)fx.money(-20,'fuel');save();renderBar();show(c,ok)})}
+
+function rFact(n){const k=id(n),st=S.texts['a_'+k]||{};
+  const p=panel(`<p>${fmt(n.intro)}</p><div class="post"><div class="acct">${esc(n.acct)}</div>${n.lines.map((l,i)=>`<button class="line" data-l="${i}">${fmt(l)}</button>`).join(' ')}</div><div class="q" id="q1">Tap the sentence that is <b>false</b>.</div><div id="step2"></div><div id="fbk"></div>`);
+  const lines=p.querySelectorAll('.line');
+  const step2=()=>{p.querySelector('#step2').innerHTML=`<div class="q">${fmt(n.q2)}</div><div class="btns">${n.fixes.map((f,i)=>`<button class="btn opt" data-f="${i}" ${st.f!==undefined?'disabled':''}>${fmt(f)}</button>`).join('')}</div>`;
+    p.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{st.f=+b.dataset.f;finish()})};
+  const finish=(replay)=>{const ok=st.l===n.wrong&&st.f===n.okFix;if(!replay){st.ok=ok;S.texts['a_'+k]=st;fact(ok);save();renderBar()}
+    lines.forEach((x,i)=>{x.disabled=true;if(i===n.wrong)x.classList.add('false')});
+    p.querySelectorAll('[data-f]').forEach(b=>{b.disabled=true;if(+b.dataset.f===n.okFix)b.style.borderColor='var(--ok)'});
+    p.querySelector('#fbk').innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${ok?'Correction sent. Verified. +£50':'Not quite – no fee for this one.'}</b><br>Right correction: <b>${fmt(n.fixes[n.okFix])}</b><br>${fmt(n.expl)}</div><div class="btns"><button class="btn main" id="nx">Continue</button></div>`;p.querySelector('#nx').onclick=next(n)};
+  lines.forEach(x=>x.onclick=()=>{if(st.l!==undefined)return;st.l=+x.dataset.l;x.classList.add('picked');lines.forEach(y=>y.disabled=true);if(st.l!==n.wrong){st.f=-1;finish()}else step2()});
+  if(st.ok!==undefined){lines[st.l].classList.add('picked');if(st.l===n.wrong)step2();finish(true)}}
+
+function rOrder(n){const k=id(n);const st=S.texts['a_'+k]||{done:[],miss:0};
+  const order=n.items.map((t,i)=>i);const shuffled=[3,1,4,0,2].filter(i=>i<n.items.length);
+  const p=panel(`<div class="kicker">${fmt(n.kicker)}</div>${fmt(n.ctx)}<div class="q">${fmt(n.q)}</div><ol class="tl" id="tl"></ol><div class="btns" id="cards"></div><div id="fbk"></div>`);
+  const draw=()=>{p.querySelector('#tl').innerHTML=st.done.map(i=>`<li>${fmt(n.items[i])}</li>`).join('')+(st.done.length<n.items.length?'<li class="empty">…</li>':'');
+    p.querySelector('#cards').innerHTML=shuffled.filter(i=>!st.done.includes(i)).map(i=>`<button class="btn opt" data-o="${i}">${fmt(n.items[i])}</button>`).join('');
+    p.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const i=+b.dataset.o;if(i===st.done.length){st.done.push(i)}else{st.miss++;b.classList.add('shake');toast('Not yet – check the notes again','bad');setTimeout(()=>b.classList.remove('shake'),400)}
+      if(st.done.length===n.items.length){st.ok=st.miss<=1;S.texts['a_'+k]=st;fact(st.ok);save();renderBar();draw();fin()}else{S.texts['a_'+k]=st;draw()}})};
+  const fin=()=>{p.querySelector('#fbk').innerHTML=`<div class="fb ${st.ok?'ok':'no'}"><b>${st.ok?'Timeline verified. +£50':'Done – but with '+st.miss+' mistakes. No fee for this one.'}</b><br>1833 · 1834 · 1838 · 1962 · 2015</div><div class="btns"><button class="btn main" id="nx">Continue</button></div>`;p.querySelector('#nx').onclick=next(n)};
+  draw();if(st.ok!==undefined)fin()}
+
+function rResearch(n){const k=id(n),done=answered(n);let src=done?done.s:-1;
+  const p=panel(`<div class="kicker">${fmt(n.kicker)}</div><p>${fmt(n.intro)}</p><div class="research">🔎 <b>Research task:</b> use the internet on your tablet. Come back here with the answer.</div>${n.f.map((f,i)=>`<label class="q" for="r${i}">${esc(f.l)}</label><input type="text" id="r${i}" autocomplete="off" ${done?'disabled':''} value="${done?esc(done.v[i]):''}">`).join('')}<div class="q">Where did you find it?</div><div class="btns">${n.srcs.map((s,i)=>`<button class="btn opt srcb ${src===i?'sel':''}" data-s="${i}" ${done?'disabled':''}>${esc(s.l)}</button>`).join('')}</div><div class="btns"><button class="btn main" id="chk" ${done?'disabled':''}>Send to Tobias</button></div><div id="fbk"></div>`);
+  const show=(d)=>{const s=n.srcs[d.s];p.querySelector('#fbk').innerHTML=`<div class="fb ${d.ok?'ok':'no'}"><b>${d.ok?'Verified. +£50'+(s.b?' and +£'+s.b+' for a good source':''):'Tobias: "That doesn\'t match what I find."'}</b><br>Answer: ${fmt(n.answer)}<br><i>Tobias: "${esc(s.r)}"</i></div><div class="btns"><button class="btn main" id="nx">Continue</button></div>`;p.querySelector('#nx').onclick=next(n)};
+  if(done){show(done);return}
+  p.querySelectorAll('.srcb').forEach(b=>b.onclick=()=>{src=+b.dataset.s;p.querySelectorAll('.srcb').forEach(x=>x.classList.toggle('sel',x===b))});
+  p.querySelector('#chk').onclick=()=>{const v=n.f.map((f,i)=>p.querySelector('#r'+i).value.trim());if(v.some(x=>!x)){toast('Fill in both answers first','bad');return}if(src<0){toast('Choose where you found it','bad');return}
+    const ok=n.f.every((f,i)=>f.ok(v[i]));const d={v,s:src,ok};S.texts['a_'+k]=d;fact(ok);if(ok&&n.srcs[src].b)fx.money(n.srcs[src].b,'good source');save();renderBar();show(d)}}
+
+function rRoute(n){setChar(null);const done=S.route;
+  const p=panel(`<div class="kicker">Social media · 23:40 · #ReturnToSender</div><div class="video"><p>A dark airport. The camera shows two parcels on a counter.</p><p>"One goes east with me – the tea caddy. The other one goes south tonight, by courier – the plaque. And yes, I know the collector's people are on their way to Benin City too. Catch me if you can."</p></div>
+  <h2>You can only follow one.</h2><p>Both flights take two days. After that, you have to go on to Amritsar and Jerusalem before the hearing. <b>There is no time for both.</b> Whatever you don't follow, Eleanor decides alone.</p>
+  <div class="routes"><button class="rt" data-r="hk"><span class="ph2">placeholder: postcard – a tea clipper at sea</span><b>Hong Kong</b><span>Follow Eleanor herself. Find out who she really is – and what the tea caddy hides.</span></button><button class="rt" data-r="benin"><span class="ph2">placeholder: postcard – a brass plaque</span><b>Benin City</b><span>Follow the plaque – the most valuable object. Get there before the collector does.</span></button></div><div id="fbk"></div>`);
+  const fin=()=>{p.querySelectorAll('.rt').forEach(b=>{b.disabled=true;b.classList.toggle('chosen',b.dataset.r===S.route)});p.querySelector('#fbk').innerHTML=`<div class="btns"><button class="btn main" id="nx">Board the plane</button></div>`;p.querySelector('#nx').onclick=()=>go('end')};
+  if(done){fin();return}
+  p.querySelectorAll('.rt').forEach(b=>b.onclick=()=>{S.route=b.dataset.r;save();fin()})}
+
+/* title / continue */
+function title(){clearUI();setBg('title');setChar(null);bar.innerHTML='<span class="ttl">Return to Sender</span><span class="stat">prototype · London + Kingston</span>';
+  const saved=load();const t=document.createElement('div');t.className='title';t.innerHTML=`<h1>Return to Sender</h1><div class="sub">A case in postcards</div><div class="btns" style="justify-content:center;flex-direction:column;align-items:center">${saved&&saved.node!=='cold1'?'<button class="btn main" id="cont" style="margin:0">Continue where you stopped</button>':''}<button class="btn ${saved&&saved.node!=='cold1'?'':'main'}" id="new" style="margin:0">New game</button></div>`;stage.appendChild(t);
+  const c=t.querySelector('#cont');if(c)c.onclick=()=>{S=Object.assign(fresh(),saved);render()};t.querySelector('#new').onclick=()=>{S=fresh();go('cold1')}}
+
+/* glossary */
+const pop=document.getElementById('pop');
+document.addEventListener('click',e=>{const g=e.target.closest('.gl');if(!g){pop.style.display='none';return}const t=g.dataset.t;pop.textContent=GLOSS[t]||'';pop.style.display='block';const r=g.getBoundingClientRect();pop.style.left=Math.max(8,Math.min(innerWidth-330,r.left))+'px';pop.style.top=(r.bottom+8+pop.offsetHeight>innerHeight?r.top-pop.offsetHeight-8:r.bottom+8)+'px';e.stopPropagation()});
+
+[...Object.values(BG).filter(b=>b.img).map(b=>b.img),'assets/then_kingston_1774.webp','assets/now_kingston.webp',...Object.values(CH).flatMap(c=>c.img?Object.values(c.img):[])].forEach(u=>{const i=new Image();i.src=u});
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S.node&&N[S.node]&&(N[S.node].type==='hotspot'||N[S.node].bg==='cctv'))render()},150)});
+
+function placeChar(){const el=stage.querySelector('.char');if(!el)return;const b=stage.querySelector('#box');const W=stage.clientWidth,H=stage.clientHeight;
+  if(W>=H||!b||b.classList.contains('top')||!stage.classList.contains('wc')){el.style.bottom='';el.style.height='';return}
+  const boxTop=H-(b.offsetHeight+18);const overlap=Math.min(70,b.offsetHeight*0.35);const bottom=Math.max(0,H-boxTop-overlap);
+  const h=Math.min(H*0.62,H-bottom-8);el.style.bottom=bottom+'px';el.style.height=h+'px'}
+new ResizeObserver(()=>placeChar()).observe(stage);
+new MutationObserver(()=>requestAnimationFrame(placeChar)).observe(stage,{childList:true});
+window.RTS={N,get S(){return S},go,fresh};
+title();
+}
+</script>
+</body>
+</html>

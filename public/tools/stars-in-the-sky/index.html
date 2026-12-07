@@ -1,0 +1,1581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Stars in the Sky</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one night sky across the top that fills with stars; below it a single reading column, one scene at a time. */
+:root{
+  color-scheme: dark;
+  --night:#131936;
+  --night-2:#1d2650;
+  --night-3:#2a3568;
+  --ink:#eef0f8;
+  --muted:#aab2d2;
+  --star:#f6c650;
+  --dust:#c9643c;
+  --paper:#efe7d3;
+  --paper-ink:#2b261e;
+  --ok:#7ad6a0;
+  --stop:#f09a7a;
+  --display:"Bricolage Grotesque","Trebuchet MS",sans-serif;
+  --body:"Atkinson Hyperlegible",Verdana,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--night);color:var(--ink);font-family:var(--body);font-size:18px;line-height:1.55}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--star);outline-offset:2px}
+
+.sky{position:relative;background:var(--night)}
+.skybox{position:relative;transition:filter .5s}
+.skybox svg{position:relative}
+.tod{position:absolute;inset:0;opacity:0;transition:opacity 1.6s ease}
+.tod.night{background:linear-gradient(#0c1027,#131936 75%)}
+.tod.dawn{background:linear-gradient(#1d2650 0%,#4b3f72 40%,#c8704a 82%,#f0b452 100%)}
+.tod.day{background:linear-gradient(#24527a 0%,#3f7fae 55%,#86bcd4 100%)}
+.tod.dusk{background:linear-gradient(#1f1b45 0%,#5a3466 50%,#c86a4a 92%)}
+.tod.newday{background:linear-gradient(#1d2a58 0%,#6a5a9a 45%,#e89a74 82%,#fbe3a0 100%)}
+.sky[data-tod=night] .tod.night,.sky[data-tod=dawn] .tod.dawn,.sky[data-tod=day] .tod.day,.sky[data-tod=dusk] .tod.dusk,.sky[data-tod=newday] .tod.newday{opacity:1}
+#dots{transition:opacity 1.6s}
+.sky[data-tod=day] #dots{opacity:.3}
+.sky[data-tod=dawn] #dots,.sky[data-tod=newday] #dots{opacity:.6}
+.tw{animation:tw 3.4s ease-in-out infinite}
+@keyframes tw{0%,100%{opacity:.25}50%{opacity:1}}
+.sky.dim .skybox{filter:brightness(.4) saturate(.5)}
+.slot{transform-box:fill-box;transform-origin:center}
+.slot.arrive{animation:arrive 1.2s ease-out}
+@keyframes arrive{0%{transform:scale(1)}30%{transform:scale(1.9)}100%{transform:scale(1)}}
+.slot.flicker{animation:flicker 1.5s ease-out}
+@keyframes flicker{0%{fill:#f6c650;stroke:#f6c650;opacity:1}15%{opacity:.15}30%{opacity:1}45%{opacity:.1}60%{opacity:.7;fill:#f6c650}100%{opacity:1}}
+.cline{fill:none;stroke:#f6c650;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity 1s}
+.cdot{fill:#f6c650;opacity:0;transition:opacity 1s}
+.cons.on .cline{opacity:.7;filter:drop-shadow(0 0 3px rgba(246,198,80,.85))}
+.cons.on .cdot{opacity:.85}
+.cons.fresh .cline{stroke-dasharray:420;stroke-dashoffset:420;animation:draw 2.2s ease-out forwards}
+.flystar{position:fixed;left:0;top:0;width:34px;height:34px;z-index:40;pointer-events:none}
+.flystar svg{width:100%;height:100%;filter:drop-shadow(0 0 8px rgba(246,198,80,.9))}
+.shoot{position:fixed;top:30px;left:-120px;width:110px;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,#fff 70%,#f6c650);z-index:40;pointer-events:none;animation:shoot 1.5s ease-in forwards}
+@keyframes shoot{from{transform:translate(0,0) rotate(16deg)}to{transform:translate(118vw,34vw) rotate(16deg)}}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:min(92vw,520px);background:var(--paper);color:var(--paper-ink);padding:10px 16px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.4);z-index:41;opacity:0;pointer-events:none;transition:opacity .3s;font-weight:700;text-align:center}
+#toast.on{opacity:1}
+.goat.kid{width:34px;height:28px;align-self:flex-start;margin:-6px 0 -6px 24px;animation-duration:3.6s}
+.goat{align-self:flex-end;background:none;border:0;padding:0;cursor:pointer;width:56px;height:46px;margin:-30px 6px -8px 0;animation:goatpeek 5s ease-in-out infinite;transform-origin:50% 100%}
+.goat svg{width:100%;height:100%;display:block}
+@keyframes goatpeek{0%,82%,100%{transform:rotate(0)}86%{transform:rotate(-9deg)}90%{transform:rotate(7deg)}94%{transform:rotate(-4deg)}}
+.goat.found{animation:hop .8s ease-in forwards}
+@keyframes hop{30%{transform:translateY(-24px)}100%{transform:translate(70px,-12px);opacity:0}}
+fieldset.ok,select.ok{animation:okpulse .7s ease-out}
+fieldset.no,select.no{animation:shake .4s ease-in-out}
+@keyframes okpulse{0%{box-shadow:inset 0 0 0 2px var(--ok),0 0 0 0 rgba(122,214,160,.65)}100%{box-shadow:inset 0 0 0 2px var(--ok),0 0 0 14px rgba(122,214,160,0)}}
+select.ok{animation-name:okpulse2}
+@keyframes okpulse2{0%{box-shadow:0 0 0 0 rgba(122,214,160,.65)}100%{box-shadow:0 0 0 12px rgba(122,214,160,0)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+.gap.slotin{animation:slotin .35s ease-out}
+@keyframes slotin{0%{transform:translateY(-10px) scale(1.15);opacity:.3}100%{transform:none;opacity:1}}
+.stack > .talk > .say{animation:sayin .5s ease-out both}
+.stack > .talk > .say:nth-child(2){animation-delay:.35s}
+.stack > .talk > .say:nth-child(3){animation-delay:.7s}
+.stack > .talk > .say:nth-child(4){animation-delay:1.05s}
+.stack > .talk > .say:nth-child(5){animation-delay:1.4s}
+@keyframes sayin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes fadeonly{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.tw,.goat,.slot.arrive,fieldset.no,select.no,.gap.slotin{animation:none}.stack > .talk > .say{animation-name:fadeonly}.goat.found{animation:fadeonly .6s reverse forwards}.cons.fresh .cline{animation:none}}
+.sky svg{display:block;width:100%;height:auto;max-height:190px}
+.bar{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;align-items:baseline;max-width:720px;margin:0 auto;padding:0 16px 10px;color:var(--muted);font-size:15px}
+.bar strong{color:var(--ink);font-family:var(--display);font-weight:600;letter-spacing:.02em}
+.slot{fill:none;stroke:var(--night-3);stroke-width:1.5;transition:fill .5s,stroke .5s}
+.slot.faint{fill:#8f7a45;stroke:#8f7a45}
+.slot.bright{fill:var(--star);stroke:var(--star);filter:drop-shadow(0 0 6px rgba(246,198,80,.8))}
+
+main{max-width:720px;margin:0 auto;padding:22px 16px 60px;display:flex;flex-direction:column;gap:18px}
+h1,h2{font-family:var(--display);font-weight:800;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,7vw,52px)}
+h2{font-size:clamp(26px,5vw,34px)}
+h3{font-family:var(--display);font-weight:600;font-size:20px;margin:0}
+p{margin:0}
+.eyebrow{color:var(--star);font-size:14px;letter-spacing:.12em;text-transform:uppercase;font-weight:700}
+.stack{display:flex;flex-direction:column;gap:14px}
+.lead{font-size:20px}
+.muted{color:var(--muted)}
+
+.panel{background:var(--night-2);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.task{border-left:5px solid var(--star)}
+.paper{background:var(--paper);color:var(--paper-ink);border-radius:4px;padding:20px 20px 22px;box-shadow:0 10px 24px rgba(0,0,0,.35);transform:rotate(-.4deg);display:flex;flex-direction:column;gap:12px}
+.paper h3{font-size:22px;border-bottom:3px double var(--paper-ink);padding-bottom:8px}
+.paper .n{display:flex;gap:10px}
+.paper .n b:first-child{flex:0 0 auto;font-family:var(--display)}
+.paper .gl,.news .gl{color:var(--paper-ink);border-bottom-color:var(--dust)}
+.paper.form{transform:none;border-top:12px solid #3d6fa5}
+.paper .by{font-size:14px;font-style:italic}
+.fids{background:#0b0f14;color:#ffc94d;font-family:ui-monospace,Consolas,monospace;font-size:15px;border-radius:8px;padding:10px;overflow-x:auto;border:3px solid #333}
+.fr{display:grid;grid-template-columns:60px 100px 80px 50px 150px;gap:8px;padding:5px 4px;min-width:480px;border-bottom:1px solid #2a2f38}
+.fh{color:#9aa3b5;text-transform:uppercase;font-size:12px;letter-spacing:.08em}
+.art{display:block;width:100%;height:auto;border-radius:14px}
+.fig{margin:0;background:var(--paper);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.fig img{display:block;max-width:100%;height:auto;border-radius:8px}
+.fig figcaption{color:var(--paper-ink);font-size:14px;text-align:center}
+.tl{display:flex;gap:6px}
+.tl span{flex:1 1 0;min-width:0;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
+.tl i{display:block;height:8px;border-radius:4px;background:var(--night-3)}
+.tl .past i{background:#8f7a45}
+.tl .now{color:var(--ink);font-weight:700}
+.tl .now i{background:var(--star)}
+.signs{display:flex;flex-wrap:wrap;gap:6px}
+.signs span{background:var(--star);color:#1c1503;font-family:var(--display);font-weight:800;font-size:14px;padding:4px 10px;border-radius:4px;border-bottom:3px solid #b98f2a}
+.art.hero{border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.draw{stroke-dasharray:600;stroke-dashoffset:600;animation:draw 1.6s ease-out forwards}
+#arc.draw{stroke-dasharray:4 9;stroke-dashoffset:0;animation:fadein 1.2s ease-out both}
+.pop{animation:fadein .5s ease-out both}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.draw,.pop,#arc.draw{animation:none;stroke-dashoffset:0;opacity:1}}
+.poem{background:var(--paper);color:var(--paper-ink);border-radius:4px;padding:18px 20px;box-shadow:0 10px 24px rgba(0,0,0,.35);transform:rotate(.5deg);display:flex;flex-direction:column;gap:8px;border-left:6px solid var(--star)}
+.poem .by{font-size:14px;font-style:italic}
+.pin{align-self:center;width:16px;height:16px;border-radius:50%;background:var(--dust);box-shadow:0 2px 3px rgba(0,0,0,.4);margin-bottom:-4px}
+
+.news{background:var(--paper);color:var(--paper-ink);padding:20px;border-radius:4px;box-shadow:0 10px 24px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:12px}
+.news .mast{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;border-bottom:4px solid var(--paper-ink);padding-bottom:6px}
+.news h3{font-size:clamp(26px,5vw,34px);font-weight:800;line-height:1.05}
+.news .by{font-size:14px;font-style:italic}
+.news .quote{border-left:5px solid var(--dust);padding-left:12px;font-family:var(--display);font-size:21px;line-height:1.25}
+
+.board{background:#1f3b33;color:#f2f5ee;border:10px solid #7a5533;border-radius:6px;padding:18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 24px rgba(0,0,0,.35)}
+.board h3{font-size:22px;border-bottom:2px dashed rgba(242,245,238,.5);padding-bottom:8px}
+.board .n{display:flex;gap:10px}
+.board .n b:first-child{color:var(--star);font-family:var(--display)}
+
+.gl{background:none;border:0;border-bottom:2px dotted var(--star);padding:0;cursor:help}
+#gloss{position:fixed;left:0;right:0;bottom:0;background:var(--paper);color:var(--paper-ink);padding:12px 16px;display:none;gap:12px;justify-content:center;align-items:center;box-shadow:0 -6px 20px rgba(0,0,0,.4);z-index:5}
+#gloss.on{display:flex}
+#gloss button{background:var(--paper-ink);color:var(--paper);border:0;border-radius:8px;padding:6px 12px;cursor:pointer}
+
+.btn{background:var(--star);color:#1c1503;border:0;border-radius:10px;padding:12px 20px;font-weight:700;cursor:pointer;align-self:flex-start}
+.btn:hover{filter:brightness(1.08)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--night-3);font-weight:400;padding:8px 14px;font-size:15px}
+.checks{display:flex;flex-wrap:wrap;gap:6px 14px}.ck{color:var(--muted)}.ck.on{color:var(--ok);font-weight:700}.needs{color:var(--star);font-weight:700;margin:6px 0}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.badge{display:grid;grid-template-columns:28px 1fr;column-gap:8px;align-items:start;padding:10px;border-radius:12px;border:1px solid var(--night-3);opacity:.55}.badge svg{grid-row:span 2;width:26px;height:26px}.badge span{font-size:14px;color:var(--muted)}.badge.won{opacity:1;border-color:var(--star);background:rgba(246,198,80,.08)}
+.chap.locked{opacity:.55;cursor:not-allowed}.chap.bonus{border-style:dashed}
+.hunt li{margin:0 0 14px}.hunt .parts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.part{background:var(--night-2);border:1px solid var(--night-3);color:var(--ink);border-radius:8px;padding:6px 9px;font:inherit;cursor:pointer}.part.on{border-color:var(--stop);background:rgba(240,154,122,.18);text-decoration:line-through}.part.nomis{border-style:dashed;color:var(--muted)}.part.nomis.on{text-decoration:none;border-color:var(--ok);color:var(--ok);background:rgba(122,214,160,.12)}.hunt li.ok{outline:2px solid var(--ok);outline-offset:6px;border-radius:6px}.hunt li.no{outline:2px solid var(--stop);outline-offset:6px;border-radius:6px}
+#savebox{position:fixed;inset:0;z-index:50;background:rgba(8,10,26,.78);display:flex;align-items:flex-start;justify-content:center;padding:6vh 14px;overflow:auto}#savebox[hidden]{display:none}.sb-card{max-width:560px;width:100%;background:var(--night-2)}.sb-code{font-family:var(--display);font-weight:800;font-size:44px;letter-spacing:.18em;color:var(--star);text-align:center;background:var(--night);border-radius:12px;padding:12px}.sb-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sb-in{font-size:24px;letter-spacing:.15em;text-transform:uppercase;width:9em}.sb-msg{font-weight:700}
+.chapters{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.chap{text-align:left;background:var(--night);border:2px solid var(--night-3);border-radius:12px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.chap:hover{border-color:var(--star)}
+.chap b{font-family:var(--display);font-size:20px}
+.chap[disabled]{opacity:.5;cursor:default;border-style:dashed}
+
+fieldset{border:0;margin:0;padding:12px;border-radius:10px;background:var(--night);display:flex;flex-direction:column;gap:8px;min-width:0}
+legend{float:left;width:100%;padding:0;margin-bottom:6px;font-weight:700}
+fieldset.ok{box-shadow:inset 0 0 0 2px var(--ok)}
+fieldset.no{box-shadow:inset 0 0 0 2px var(--stop)}
+.fb{font-size:15px;clear:both}
+.ok .fb{color:var(--ok)} .no .fb{color:var(--stop)}
+label.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:8px;background:var(--night-2);cursor:pointer;clear:both}
+label.opt input{margin-top:6px;accent-color:var(--star)}
+.row{display:flex;flex-wrap:wrap;gap:8px;clear:both}
+.row label.opt{flex:1 1 auto}
+input[type=text],textarea,select{background:var(--night-2);border:1px solid var(--night-3);border-radius:8px;padding:10px 12px;width:100%}
+input.short{max-width:220px}
+select{width:auto;max-width:100%;padding:4px 8px;border-color:var(--star)}
+select.ok{border-color:var(--ok);color:var(--ok)}
+select.no{border-color:var(--stop);color:var(--stop)}
+textarea{min-height:130px;resize:vertical}
+
+.choices{display:flex;flex-direction:column;gap:10px}
+.choice{text-align:left;background:var(--night);border:2px solid var(--night-3);border-radius:12px;padding:14px 16px;cursor:pointer}
+.choice:hover{border-color:var(--star)}
+
+/* speech bubbles */
+.talk{display:flex;flex-direction:column;gap:16px}
+.say{display:flex;gap:12px;align-items:flex-end}
+.say.r{flex-direction:row-reverse}
+.av{flex:0 0 52px;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:800;font-size:22px;color:#161207}
+.say .who{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.say.r .who{text-align:right}
+.say .col{min-width:0;flex:1 1 auto}
+.sb{position:relative;background:var(--paper);color:var(--paper-ink);border-radius:18px;padding:12px 16px}
+.sb::after{content:"";position:absolute;bottom:10px;left:-9px;border:10px solid transparent;border-right-color:var(--paper);border-left:0}
+.say.r .sb::after{left:auto;right:-9px;border:10px solid transparent;border-left-color:var(--paper);border-right:0}
+.sb.think{border-radius:30px;background:#dfe3f6;font-style:italic}
+.sb.think::after{border:0;width:14px;height:14px;border-radius:50%;background:#dfe3f6;left:-10px;bottom:2px;box-shadow:-12px 10px 0 -3px #dfe3f6}
+.say.r .sb.think::after{left:auto;right:-10px;box-shadow:12px 10px 0 -3px #dfe3f6}
+
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.fact{background:var(--night);border-radius:12px;padding:12px;border-top:4px solid var(--dust)}
+.fact b{display:block;font-family:var(--display);font-size:30px;line-height:1;color:var(--star)}
+.days{display:flex;gap:6px;flex-wrap:wrap}
+.day{width:30px;height:30px;border-radius:6px;border:2px solid var(--night-3);display:grid;place-items:center;font-weight:700}
+.day.x{background:var(--dust);border-color:var(--dust);color:#fff}
+
+.gap{display:inline-block;min-width:110px;border:0;border-bottom:2px solid var(--dust);background:#ddd2b6;color:var(--paper-ink);border-radius:6px 6px 0 0;padding:2px 8px;cursor:pointer;text-align:center;font-weight:700}
+.gap.active{background:#fff6d8;box-shadow:0 0 0 2px var(--star)}
+.gap.ok{border-bottom-color:#1f7a4a;color:#1f7a4a}
+.bank{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--paper);color:var(--paper-ink);border:0;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700}
+.chip[disabled]{opacity:.3;cursor:default}
+.chip.plain{cursor:default;background:var(--night);color:var(--muted);font-weight:400;border:1px solid var(--night-3)}
+.chip.plain.used{background:var(--ok);color:#0d2417;border-color:var(--ok);font-weight:700}
+.rule{background:var(--night);border-radius:10px;padding:10px 12px}
+.rule b{color:var(--star);font-family:var(--display)}
+.gline{background:var(--night);border-radius:10px;padding:10px 12px;line-height:2}
+
+.dead{border:2px solid var(--stop);background:#2a1c2b}
+.dead h2{color:var(--stop)}
+.real{border:2px dashed var(--star)}
+.bubble{background:var(--paper);color:var(--paper-ink);border-radius:22px;padding:16px 18px;font-style:italic;overflow-wrap:anywhere;white-space:pre-wrap}
+pre.out{white-space:pre-wrap;background:var(--night);padding:12px;border-radius:8px;margin:0;font-family:var(--body);font-size:15px;overflow-wrap:anywhere}
+footer{max-width:720px;margin:0 auto;padding:0 16px 40px;display:flex;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:14px;align-items:center}
+@media (prefers-reduced-motion:reduce){.slot{transition:none}}
+#intro{position:fixed;inset:0;z-index:30;overflow:hidden;background:#0c1027;transition:opacity .6s}
+#intro[hidden]{display:none}
+#intro.out{opacity:0}
+.i-sky{position:absolute;inset:0;background:linear-gradient(#0c1027,#1d2650 65%,#2a3568)}
+.i-dusk{position:absolute;inset:0;background:linear-gradient(#5a6fb0 0%,#d9774a 55%,#f6c650 88%);animation:ifade 4.6s ease-in .8s forwards}
+.i-sun{position:absolute;left:50%;top:50%;width:96px;height:96px;margin-left:-48px;border-radius:50%;background:#fbe3a0;box-shadow:0 0 70px 24px rgba(251,227,160,.55);animation:isun 5s ease-in .4s forwards}
+.i-ground{position:absolute;left:0;right:0;bottom:0;width:100%;height:auto;display:block;z-index:2}
+.i-stars{position:absolute;inset:0;z-index:1}
+.i-stars span{position:absolute;opacity:0;animation:ipop .7s ease-out forwards}
+.i-stars span.dim{width:2px;height:2px;border-radius:50%;background:#c9d1f5;animation:ifadein 1.5s ease-out forwards}
+.i-stars svg{display:block;width:clamp(18px,3.2vw,30px);height:auto;filter:drop-shadow(0 0 6px rgba(246,198,80,.9))}
+.i-text{position:absolute;left:0;right:0;top:44%;transform:translateY(-50%);z-index:3;text-align:center;padding:0 16px;display:flex;flex-direction:column;align-items:center;gap:12px;opacity:0;animation:ifadein 1.2s ease-out 7.4s forwards;color:var(--ink)}
+.i-text h1{font-size:clamp(40px,9vw,80px);text-shadow:0 4px 24px rgba(0,0,0,.6)}
+.i-text p{color:var(--muted);font-size:clamp(16px,2.4vw,20px)}
+.i-text .btn{align-self:center;margin-top:6px}
+.i-skip{position:absolute;top:14px;right:14px;z-index:4}
+@keyframes ifade{to{opacity:0}}
+@keyframes ifadein{to{opacity:1}}
+@keyframes isun{to{transform:translateY(60vh)}}
+@keyframes ipop{0%{opacity:0;transform:scale(.2)}70%{opacity:1;transform:scale(1.35)}100%{opacity:1;transform:scale(1)}}
+@keyframes isunfade{to{opacity:0}}
+@media (prefers-reduced-motion:reduce){.i-sun{animation:isunfade 4s ease-in .6s forwards}.i-stars span{animation-name:ifadein}}
+
+/* big star celebration */
+.bigstar{position:fixed;left:0;top:0;width:150px;height:150px;z-index:42;pointer-events:none}
+.bigstar svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 18px rgba(246,198,80,.95)) drop-shadow(0 0 42px rgba(246,198,80,.55))}
+.bigstar.faint svg{filter:drop-shadow(0 0 12px rgba(220,190,120,.7))}
+.bigcap{position:fixed;left:50%;top:calc(50% + 96px);transform:translateX(-50%);z-index:42;pointer-events:none;font-family:var(--display);font-weight:800;font-size:clamp(20px,4vw,28px);color:var(--star);background:rgba(12,16,39,.88);border:1px solid rgba(246,198,80,.5);border-radius:999px;padding:8px 22px;white-space:nowrap;opacity:0}
+.bigglow{position:fixed;inset:0;z-index:41;pointer-events:none;background:radial-gradient(circle at 50% 50%,rgba(246,198,80,.28) 0%,rgba(12,16,39,.72) 38%,rgba(12,16,39,.6) 100%);opacity:0}
+.spark{position:fixed;left:0;top:0;width:8px;height:8px;border-radius:50%;background:#fbe3a0;z-index:42;pointer-events:none;box-shadow:0 0 8px #f6c650}
+/* sound toggle */
+.sndbtn{background:none;border:1px solid var(--night-3);color:var(--muted);border-radius:999px;padding:2px 10px;font-size:14px;cursor:pointer}
+.sndbtn[aria-pressed=false]{opacity:.7}
+/* intro gate */
+#intro:not(.play) *{animation-play-state:paused!important}
+.i-begin{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:4;font-size:22px;padding:16px 30px}
+#intro.play .i-begin{display:none}
+.i-snd{position:absolute;top:14px;left:14px;z-index:4}
+/* team name and chapter order */
+.need{color:var(--stop);font-weight:700;margin:4px 0 0}
+input.missing{border-color:var(--stop);box-shadow:0 0 0 2px var(--stop)}
+.chap .fin{color:var(--ok);font-weight:700}
+.cwarn{border:2px solid var(--star)}
+.cwarn .row{display:flex;flex-wrap:wrap;gap:10px}
+.share{font-size:15px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="intro" hidden>
+  <div class="i-sky"></div><div class="i-dusk"></div>
+  <div class="i-sun"></div>
+  <div class="i-stars" aria-hidden="true"></div>
+  <svg class="i-ground" viewBox="0 0 600 70" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><rect y="34" width="600" height="36" fill="#2a1a24"/><path fill="#1a1222" d="M0 36 L14 36 a24 15 0 0 1 48 0 L70 36 a17 11 0 0 1 34 0 L150 36 a30 19 0 0 1 60 0 L222 36 a18 11 0 0 1 36 0 L330 36 a26 16 0 0 1 52 0 L392 36 a16 10 0 0 1 32 0 L470 36 a28 17 0 0 1 56 0 L536 36 a20 12 0 0 1 40 0 L600 36 L600 70 L0 70Z"/></svg>
+  <div class="i-text"><p class="eyebrow">A journey with Omar</p><h1>The Stars in the Sky</h1><p>From Dadaab to a new life · a game in five chapters</p><button class="btn" type="button" id="istart">Start</button></div>
+  <button class="btn i-begin" type="button" id="ibegin">Tap to begin</button>
+  <button class="sndbtn i-snd" type="button" data-snd aria-pressed="true">Sound on</button>
+  <button class="btn ghost i-skip" type="button" id="iskip">Skip intro</button>
+</div>
+<header class="sky" id="sky" data-tod="night">
+  <div class="skybox"><div class="tod night"></div><div class="tod dawn"></div><div class="tod day"></div><div class="tod dusk"></div><div class="tod newday"></div>
+  <svg id="skysvg" viewBox="0 0 600 150" role="img" aria-label="Night sky over the camp with the stars your team has collected">
+    <g id="dots"></g>
+    <g id="slots"></g>
+    <path fill="#0a0d1f" d="M0 150 L0 132 L20 132 a22 15 0 0 1 44 0 L100 132 a18 13 0 0 1 36 0 L200 132 a26 18 0 0 1 52 0 L300 132 a16 11 0 0 1 32 0 L390 132 a22 15 0 0 1 44 0 L470 132 a16 11 0 0 1 32 0 L548 132 a18 13 0 0 1 36 0 L600 132 L600 150 Z"/>
+  </svg></div>
+  <div class="bar"><strong>The Stars in the Sky</strong><span id="barinfo"></span><button class="sndbtn" type="button" data-snd aria-pressed="true">Sound on</button></div>
+</header>
+
+<main id="stage" aria-live="polite"></main>
+
+<footer><button class="btn ghost" id="home" type="button">Chapters</button><button class="btn ghost" id="savebtn" type="button">Save and continue later</button><button class="btn ghost" id="restart" type="button">Start again</button><span>A classroom game for the graphic novel “When Stars Are Scattered”. Notices, articles and dialogues are written for this game.</span></footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="savebox" hidden><div class="sb-card panel stack" role="dialog" aria-modal="true" aria-labelledby="sb-h"></div></div>
+<div id="gloss" role="status"><span id="glosstext"></span><button type="button" id="glossx">OK</button></div>
+
+<script>
+(function(){
+"use strict";
+var KEY="collect-the-stars-v1";
+var C1=["notice","words","d2"];
+var C2=["b_gram","b_d2","b_write"];
+var C3=["c_read","c_d1","c_d2"];
+var C4=["d_pairs","d_story","d_cond"];
+var C5=["e_signs","e_d1","e_letter"];
+var STARS=C1.concat(C2,C3,C4,C5);
+function newId(){var a="abcdefghijkmnpqrstuvwxyz23456789",o="",i;for(i=0;i<12;i++){o+=a.charAt(Math.floor(Math.random()*a.length));}return o;}
+function fresh(){return {id:newId(),team:"",scene:"title",stars:{},dead:{},first:{},goats:{},kids:{},done:{},skipped:{},thought:"",note:"",officer:"",letter:""};}
+var S=fresh();
+try{var raw=localStorage.getItem(KEY);if(raw){var o=JSON.parse(raw);for(var k in o){S[k]=o[k];}}}catch(e){}
+if(!S.first){S.first={};} if(!S.dead){S.dead={};} if(!S.stars){S.stars={};} if(!S.done){S.done={};} if(!S.skipped){S.skipped={};} if(!S.kids){S.kids={};} if(!S.id){S.id=newId();}
+(function(){try{var c=new URLSearchParams(location.search).get("class");if(c){S.cls=c.toLowerCase().replace(/[^a-z0-9-]/g,"").slice(0,20);}}catch(e){}})();
+/* progress for the teacher's class board (only on the hosted game, never in previews) */
+var API=/\.pages\.dev$|^localhost$|^127\.0\.0\.1$/.test(location.hostname),repT=null,lastRep="";
+function chOf(sc){if(!sc||sc==="title"){return 0;}var c=sc.slice(0,2);return c==="x_"?6:c==="e_"?5:c==="d_"?4:c==="c_"?3:c==="b_"?2:1;}
+function report(){
+  if(!API||!S.team){return;}
+  clearTimeout(repT);var now=report.now;report.now=false;
+  repT=setTimeout(function(){
+    var body={cls:S.cls||"main",id:S.id,team:S.team,ch:chOf(S.scene),stars:STARS.map(function(id){return S.stars[id]==="bright"?"b":S.stars[id]==="faint"?"f":S.skipped[id]?"s":"-";}).join(""),
+      bonus:BON.map(function(id){return S.stars[id]==="bright"?"b":S.stars[id]==="faint"?"f":S.skipped[id]?"s":"-";}).join(""),kids:kidCount(),
+      goats:goatCount(),dead:Object.keys(S.dead).reduce(function(a,k){return a+(S.dead[k]||0);},0),done:Object.keys(S.done).filter(function(k){return S.done[k];}).length};
+    var js=JSON.stringify(body);if(js===lastRep){return;}
+    try{fetch("/api/progress",{method:"POST",headers:{"content-type":"application/json"},body:js,keepalive:true}).then(function(r){if(r.ok){lastRep=js;}},function(){});}catch(e){}
+    repT=null;
+  },now?0:700);
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}report();}
+document.addEventListener("visibilitychange",function(){if(document.hidden&&repT){clearTimeout(repT);repT=null;report.now=true;report();}});
+
+var stage=document.getElementById("stage");
+function $(s,r){return (r||document).querySelector(s);}
+function $all(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}
+
+/* ---------- sky ---------- */
+var NS="http://www.w3.org/2000/svg";
+function starPoints(cx,cy,r){var p=[];for(var i=0;i<10;i++){var a=Math.PI/5*i-Math.PI/2;var rr=i%2?r*0.45:r;p.push((cx+Math.cos(a)*rr).toFixed(1)+","+(cy+Math.sin(a)*rr).toFixed(1));}return p.join(" ");}
+var CHAPS=[C1,C2,C3,C4,C5];
+var BON=["x_hunt","x_read","x_write"];
+/* each chapter's three stars belong to a small constellation: water container, book, speech bubble, envelope, plane */
+var CONS=[
+ {pts:{A:[22,34],B:[84,34],C:[84,90],D:[22,90],E:[40,34],F:[53,14],G:[66,34]},main:["A","F","C"],lines:["D A B C D","E F G"]},
+ {pts:{A:[10,26],S:[53,36],R:[96,26],Q:[96,80],T:[53,90],L:[10,80]},main:["A","R","T"],lines:["A S R Q T L A","S T"]},
+ {pts:{A:[12,18],B:[96,18],C:[96,66],D:[50,66],E:[30,90],F:[34,66],G:[12,66]},main:["A","C","E"],lines:["A B C D E F G A"]},
+ {pts:{A:[12,26],B:[96,26],C:[96,84],D:[12,84],M:[54,58]},main:["A","M","C"],lines:["A B C D A","A M B"]},
+ {pts:{N:[100,30],T:[10,62],W:[62,8],R:[52,47],V:[70,92],F:[16,40]},main:["N","W","T"],lines:["T N","R W","R V","T F"]}
+];
+(function buildSky(){
+  var dots=document.getElementById("dots"),seed=7;
+  function rnd(){seed=(seed*9301+49297)%233280;return seed/233280;}
+  for(var i=0;i<70;i++){var c=document.createElementNS(NS,"circle");c.setAttribute("cx",(rnd()*600).toFixed(1));c.setAttribute("cy",(rnd()*110).toFixed(1));c.setAttribute("r",(rnd()*1.1+0.3).toFixed(2));c.setAttribute("fill","#c9d1f5");c.setAttribute("opacity",(rnd()*0.6+0.2).toFixed(2));if(i%3===0){c.setAttribute("class","tw");c.style.animationDelay=(rnd()*3.4).toFixed(2)+"s";}dots.appendChild(c);}
+  var slots=document.getElementById("slots");
+  CONS.forEach(function(k,ci){
+    var x0=8+ci*118,y0=6,P=function(n){return [x0+k.pts[n][0],y0+k.pts[n][1]];};
+    var g=document.createElementNS(NS,"g");g.setAttribute("class","cons");g.id="cons-"+ci;
+    k.lines.forEach(function(l){var d=l.split(" ").map(function(n,j){var q=P(n);return (j?"L":"M")+q[0]+" "+q[1];}).join(" ");var path=document.createElementNS(NS,"path");path.setAttribute("d",d);path.setAttribute("class","cline");g.appendChild(path);});
+    Object.keys(k.pts).forEach(function(n){if(k.main.indexOf(n)<0){var q=P(n),c=document.createElementNS(NS,"circle");c.setAttribute("cx",q[0]);c.setAttribute("cy",q[1]);c.setAttribute("r","1.8");c.setAttribute("class","cdot");g.appendChild(c);}});
+    slots.appendChild(g);
+    k.main.forEach(function(n,j){var q=P(n),st=document.createElementNS(NS,"polygon");st.setAttribute("points",starPoints(q[0],q[1],8.5));st.setAttribute("class","slot");st.id="slot-"+CHAPS[ci][j];slots.appendChild(st);});
+  });
+})();
+/* ---------- sound: soft synthesised bells, no files ---------- */
+var SND=(function(){
+  var ctx=null,master=null,on=true;
+  try{on=localStorage.getItem("stars-sound")!=="off";}catch(e){}
+  function ac(){
+    if(!ctx){var A=window.AudioContext||window.webkitAudioContext;if(!A){return null;}
+      try{ctx=new A();}catch(e){return null;}
+      master=ctx.createGain();master.gain.value=0.55;
+      var lp=ctx.createBiquadFilter();lp.type="lowpass";lp.frequency.value=5200;master.connect(lp);lp.connect(ctx.destination);}
+    if(ctx.state==="suspended"){try{ctx.resume();}catch(e){}}
+    return ctx;
+  }
+  function bell(f,t,dur,vol,dest){
+    [[1,1],[2,0.22],[3.01,0.06]].forEach(function(h){
+      var o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=f*h[0];
+      g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol*h[1],t+0.012);g.gain.exponentialRampToValueAtTime(0.0001,t+dur/(h[0]>1?1.8:1));
+      o.connect(g);g.connect(dest||master);o.start(t);o.stop(t+dur+0.1);
+    });
+  }
+  function pad(f,t,dur,vol,dest){
+    var o=ctx.createOscillator(),g=ctx.createGain();o.type="triangle";o.frequency.value=f;
+    g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+dur*0.4);g.gain.linearRampToValueAtTime(vol*0.8,t+dur*0.75);g.gain.linearRampToValueAtTime(0.0001,t+dur);
+    o.connect(g);g.connect(dest||master);o.start(t);o.stop(t+dur+0.1);
+  }
+  var ig=null;
+  function stopIntro(){if(ig&&ctx){var x=ig;ig=null;try{x.gain.cancelScheduledValues(ctx.currentTime);x.gain.setValueAtTime(x.gain.value,ctx.currentTime);x.gain.linearRampToValueAtTime(0.0001,ctx.currentTime+0.4);}catch(e){}setTimeout(function(){try{x.disconnect();}catch(e){}},600);}}
+  function ready(){return on&&ac();}
+  function sync(){$all("[data-snd]").forEach(function(b){b.textContent=on?"Sound on":"Sound off";b.setAttribute("aria-pressed",on?"true":"false");b.setAttribute("aria-label",on?"Sound is on. Tap to turn it off.":"Sound is off. Tap to turn it on.");});}
+  document.addEventListener("click",function(e){
+    var b=e.target.closest?e.target.closest("[data-snd]"):null;if(!b){return;}
+    on=!on;try{localStorage.setItem("stars-sound",on?"on":"off");}catch(err){}
+    sync();if(!on){stopIntro();}else if(ac()){bell(784,ctx.currentTime+0.02,0.9,0.1);}
+  });
+  return {
+    sync:sync,unlock:function(){ac();},stopIntro:stopIntro,
+    star:function(kind){if(!ready()){return;}var t=ctx.currentTime+0.03;
+      if(kind==="faint"){bell(659.25,t,1.3,0.11);bell(880,t+0.14,1.5,0.08);}
+      else{bell(783.99,t,1.5,0.13);bell(987.77,t+0.11,1.6,0.11);bell(1174.66,t+0.22,1.8,0.1);bell(1567.98,t+0.36,2.2,0.07);}},
+    landed:function(){if(!ready()){return;}bell(2093,ctx.currentTime+0.02,0.9,0.035);},
+    goat:function(){if(!ready()){return;}var t=ctx.currentTime+0.02;[1318.5,1174.66,987.77,880,783.99].forEach(function(f,i){bell(f,t+i*0.07,0.9,0.05);});},
+    intro:function(){ /* timed to the intro animation: dusk pad, one note per star, a chord with the title */
+      stopIntro();if(!ready()){return;}var t0=ctx.currentTime+0.05,d=ig=ctx.createGain();d.connect(master);
+      pad(130.81,t0+0.3,6.8,0.05,d);pad(196,t0+0.8,6.4,0.035,d);pad(329.63,t0+1.6,5.8,0.022,d);
+      var sc=[392,440,523.25,587.33,659.25,783.99,880,1046.5,1174.66],pat=[0,2,4,1,3,5,2,4,6,3,5,7,4,6,8];
+      pat.forEach(function(n,i){bell(sc[n],t0+4.95+i*0.17,1.6,0.055,d);});
+      [523.25,659.25,783.99,1046.5].forEach(function(f,i){bell(f,t0+7.45+i*0.07,2.6,0.07,d);});
+      pad(261.63,t0+7.4,3.2,0.03,d);pad(392,t0+7.5,3,0.022,d);
+    }
+  };
+})();
+/* ---------- liveliness: flying stars, constellations, goat, feedback ---------- */
+var RM=false;try{RM=matchMedia("(prefers-reduced-motion: reduce)").matches;}catch(e){}
+var pend=[],consShown={},booted=false,lastPt=null;
+document.addEventListener("pointerdown",function(e){lastPt={x:e.clientX,y:e.clientY};},true);
+function skyVisible(){var r=document.getElementById("sky").getBoundingClientRect();return r.bottom>60;}
+function flush(){
+  if(!pend.length||!skyVisible()){return;}
+  pend.forEach(function(it){
+    if(it.t==="star"){var sl=document.getElementById("slot-"+it.id);if(sl){sl.classList.remove("arrive");void sl.getBoundingClientRect();sl.classList.add("arrive");setTimeout(function(){sl.classList.remove("arrive");},1300);}}
+    else{var g=document.getElementById("cons-"+it.i);if(g){g.classList.add("fresh");setTimeout(function(){g.classList.remove("fresh");},2400);}}
+  });
+  pend=[];
+}
+try{new IntersectionObserver(function(){flush();},{threshold:[0,0.5,1]}).observe(document.getElementById("sky"));}catch(e){}
+window.addEventListener("scroll",function(){if(pend.length){flush();}},{passive:true});
+var celebQ=[],celebBusy=false;
+function celebrate(id){celebQ.push(id);if(!celebBusy){nextCeleb();}}
+function nextCeleb(){
+  var id=celebQ.shift();if(!id){celebBusy=false;return;}celebBusy=true;
+  var kind=S.stars[id]||"bright",faint=kind==="faint";
+  SND.star(kind);
+  var W=innerWidth,H=innerHeight,cx=W/2,cy=H/2,big=Math.min(150,W*0.36);
+  var glow=document.createElement("div");glow.className="bigglow";
+  var el=document.createElement("span");el.className="bigstar"+(faint?" faint":"");el.style.width=el.style.height=big+"px";
+  el.innerHTML='<svg viewBox="0 0 24 24"><polygon points="'+starPoints(12,12,11)+'" fill="'+(faint?"#cdb27a":"#f6c650")+'" stroke="#fff3c4" stroke-width=".6"/></svg>';
+  var cap=document.createElement("div");cap.className="bigcap";cap.textContent=faint?"A faint star for your sky":"A new star for your sky!";
+  document.body.appendChild(glow);document.body.appendChild(el);document.body.appendChild(cap);
+  function done(){[glow,el,cap].forEach(function(x){x.remove();});pend.push({t:"star",id:id});flush();SND.landed();setTimeout(nextCeleb,150);}
+  var at="translate("+(cx-big/2)+"px,"+(cy-big/2)+"px)";
+  if(RM||!document.body.animate){
+    el.style.transform=at;el.style.opacity="0";cap.style.opacity="0";el.style.transition=cap.style.transition="opacity .4s";
+    requestAnimationFrame(function(){el.style.opacity="1";cap.style.opacity="1";});
+    setTimeout(function(){el.style.opacity="0";cap.style.opacity="0";},1700);setTimeout(done,2150);return;
+  }
+  glow.animate([{opacity:0},{opacity:1,offset:.2},{opacity:1,offset:.75},{opacity:0}],{duration:2000,fill:"forwards"});
+  cap.animate([{opacity:0,transform:"translate(-50%,10px)"},{opacity:1,transform:"translate(-50%,0)",offset:.25},{opacity:1,offset:.8},{opacity:0}],{duration:1700,delay:250,fill:"forwards"});
+  for(var k=0;k<10;k++){(function(k){var sp=document.createElement("span");sp.className="spark";document.body.appendChild(sp);
+    var a=Math.PI*2*k/10+0.3,d=big*0.75+Math.random()*big*0.4;
+    sp.animate([{transform:"translate("+(cx-4)+"px,"+(cy-4)+"px) scale(1)",opacity:1},{transform:"translate("+(cx-4+Math.cos(a)*d)+"px,"+(cy-4+Math.sin(a)*d)+"px) scale(.3)",opacity:0}],{duration:1000,delay:180,easing:"cubic-bezier(.2,.7,.3,1)",fill:"forwards"}).onfinish=function(){sp.remove();};})(k);}
+  var pop=el.animate([{transform:at+" scale(.15) rotate(-40deg)",opacity:0},{transform:at+" scale(1.18) rotate(8deg)",opacity:1,offset:.22},{transform:at+" scale(.96) rotate(-2deg)",offset:.32},{transform:at+" scale(1.04) rotate(0deg)",offset:.6},{transform:at+" scale(1) rotate(0deg)",opacity:1}],{duration:1700,easing:"ease-out",fill:"forwards"});
+  pop.onfinish=function(){
+    var sl=document.getElementById("slot-"+id),r=sl?sl.getBoundingClientRect():null,vis=r&&r.bottom>10;
+    var tx=vis?r.left+r.width/2:cx,ty=vis?r.top+r.height/2:-big,sc=vis?Math.max(0.12,r.width*1.6/big):0.3;
+    var mx=cx+(tx<cx?-80:80),my=Math.min(cy,ty)+(cy-Math.min(cy,ty))*0.35;
+    var fly=el.animate([{transform:at+" scale(1)",opacity:1},{transform:"translate("+(mx-big/2)+"px,"+(my-big/2)+"px) scale(.7)",opacity:1,offset:.45},{transform:"translate("+(tx-big/2)+"px,"+(ty-big/2)+"px) scale("+sc+")",opacity:vis?1:0}],{duration:1100,easing:"cubic-bezier(.45,0,.3,1)",fill:"forwards"});
+    fly.onfinish=done;
+  };
+}
+function shootingStar(){if(RM){return;}var e=document.createElement("span");e.className="shoot";document.body.appendChild(e);setTimeout(function(){e.remove();},1600);}
+var toastT;function toast(msg){var t=document.getElementById("toast");t.textContent=msg;t.classList.add("on");clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove("on");},3600);}
+var GOATS={voices:1,b_voices:2,c_intro:3,d_call:4,e_intro:5};
+function goatCount(){var g=S.goats||{};return Object.keys(g).filter(function(k){return g[k];}).length;}
+var GOAT_SVG='<svg viewBox="0 0 60 50" aria-hidden="true"><path d="M8 24 q-6 -4 -4 -10" fill="none" stroke="#6b4329" stroke-width="2.5" stroke-linecap="round"/><rect x="14" y="30" width="4" height="15" rx="1.5" fill="#6b4329"/><rect x="21" y="31" width="4" height="15" rx="1.5" fill="#5a3822"/><rect x="34" y="31" width="4" height="15" rx="1.5" fill="#6b4329"/><rect x="40" y="30" width="4" height="15" rx="1.5" fill="#5a3822"/><ellipse cx="29" cy="27" rx="19" ry="10" fill="#8a5a3c"/><ellipse cx="24" cy="25" rx="7" ry="4.5" fill="#efe7d3" opacity=".9"/><path d="M42 24 L48 13" stroke="#8a5a3c" stroke-width="7" stroke-linecap="round"/><ellipse cx="51" cy="12" rx="7.5" ry="5.5" fill="#8a5a3c" transform="rotate(18 51 12)"/><path d="M47 7 q-2 -6 -7 -6" fill="none" stroke="#3a2a1e" stroke-width="2" stroke-linecap="round"/><path d="M50 6 q1 -6 -3 -8" fill="none" stroke="#3a2a1e" stroke-width="2" stroke-linecap="round"/><ellipse cx="45" cy="11" rx="4" ry="2" fill="#6b4329" transform="rotate(-25 45 11)"/><circle cx="53" cy="11" r="1.3" fill="#1c1503"/><path d="M56 16 q1 5 -2 7" fill="none" stroke="#3a2a1e" stroke-width="1.6" stroke-linecap="round"/></svg>';
+function placeGoat(){
+  var n=GOATS[S.scene];if(!n||(S.goats||{})[n]){return;}
+  var b=document.createElement("button");b.type="button";b.className="goat";b.setAttribute("aria-label","A goat is hiding here");b.innerHTML=GOAT_SVG;
+  var talk=$(".stack > .talk",stage),btn=$("#n",stage);
+  if(talk){talk.insertAdjacentElement("afterend",b);}else if(btn){btn.parentNode.insertBefore(b,btn);}else{return;}
+  b.addEventListener("click",function(){
+    S.goats=S.goats||{};S.goats[n]=1;save();
+    b.classList.add("found");b.disabled=true;setTimeout(function(){b.remove();},850);
+    SND.goat();shootingStar();toast("You found Brownie, Fatuma’s goat! A shooting star for your sky ("+goatCount()+" of 5).");drawSky();
+  });
+}
+/* Brownie's kid: a second, smaller easter egg (farewell scene and bonus chapter) */
+var KIDS={e_intro:1,x_read:2};
+function kidCount(){var k=S.kids||{};return Object.keys(k).filter(function(x){return k[x];}).length;}
+function placeKid(){
+  var n=KIDS[S.scene];if(!n||(S.kids||{})[n]){return;}
+  var b=document.createElement("button");b.type="button";b.className="goat kid";b.setAttribute("aria-label","A little goat is hiding here");b.innerHTML=GOAT_SVG;
+  var at=$("svg.art",stage)||$(".paper",stage);if(!at){return;}
+  at.insertAdjacentElement("afterend",b);
+  b.addEventListener("click",function(){
+    S.kids=S.kids||{};S.kids[n]=1;save();
+    b.classList.add("found");b.disabled=true;setTimeout(function(){b.remove();},850);
+    SND.goat();shootingStar();
+    toast(n===1?"You found Brownie’s kid! Brownie had her baby after all. (1 of 2)":"Another little goat: Brownie’s family still lives in Dadaab! ("+kidCount()+" of 2)");
+  });
+}
+/* the feedback animations play again on every check */
+document.addEventListener("click",function(e){
+  if(e.target.closest&&e.target.closest("#check")){setTimeout(function(){$all(".ok,.no",stage).forEach(function(el){el.style.animation="none";void el.offsetWidth;el.style.animation="";});},0);}
+},true);
+function count(list,kind){return list.filter(function(id){return kind?S.stars[id]===kind:S.stars[id];}).length;}
+function todFor(sc){if(sc==="title"||sc==="e_end"||sc.indexOf("x_")===0){return "night";}var c=sc.charAt(0)+sc.charAt(1);return c==="e_"?"newday":c==="d_"?"night":c==="c_"?"dusk":c==="b_"?"day":"dawn";}
+function drawSky(){
+  STARS.forEach(function(id){document.getElementById("slot-"+id).setAttribute("class","slot"+(S.stars[id]?" "+S.stars[id]:""));});
+  document.getElementById("sky").setAttribute("data-tod",todFor(S.scene));
+  CHAPS.forEach(function(list,ci){
+    var done=list.every(function(id){return S.stars[id];}),g=document.getElementById("cons-"+ci);
+    g.classList.toggle("on",done);
+    if(done&&!consShown[ci]){consShown[ci]=true;if(booted){pend.push({t:"cons",i:ci});}}
+    if(!done){consShown[ci]=false;}
+  });
+  var ch=S.scene==="title"?"":(S.scene.indexOf("x_")===0?"Bonus · Shooting stars · ":S.scene.indexOf("e_")===0?"Chapter 5 · A new sky · ":S.scene.indexOf("d_")===0?"Chapter 4 · Waiting and goodbye · ":S.scene.indexOf("c_")===0?"Chapter 3 · The interview · ":S.scene.indexOf("b_")===0?"Chapter 2 · School · ":"Chapter 1 · A day in Dadaab · ");
+  var gk=goatCount();
+  document.getElementById("barinfo").textContent=(S.team?S.team+" · ":"")+ch+count(STARS)+" of "+STARS.length+" stars"+(count(BON)||S.done[4]?" · bonus "+count(BON)+"/3":"")+(gk?" · Brownie "+gk+"/5":"");
+}
+function award(id,kind){var before=S.stars[id];if(before!=="bright"){S.stars[id]=kind;}save();drawSky();if(before!==S.stars[id]){celebrate(id);}}
+
+/* ---------- glossary ---------- */
+function g(word,def){return '<button type="button" class="gl" data-def="'+def+'">'+word+'</button>';}
+document.addEventListener("click",function(e){
+  var b=e.target.closest?e.target.closest(".gl"):null;
+  if(b){document.getElementById("glosstext").innerHTML="<b>"+b.textContent+"</b> = "+b.getAttribute("data-def");document.getElementById("gloss").className="on";}
+});
+document.getElementById("glossx").addEventListener("click",function(){document.getElementById("gloss").className="";});
+
+/* ---------- helpers ---------- */
+function go(scene){S.scene=scene;save();render();}
+function render(){
+  document.getElementById("gloss").className="";
+  (SCENES[S.scene]||SCENES.title)();
+  placeGoat();placeKid();
+  drawSky();
+  window.scrollTo(0,0);
+  booted=true;setTimeout(flush,80);
+  var h=$("h1,h2",stage);if(h){h.setAttribute("tabindex","-1");try{h.focus({preventScroll:true});}catch(e){}}
+}
+function radios(name,opts,inline){
+  var h=opts.map(function(o){return '<label class="opt"><input type="radio" name="'+name+'" id="'+name+"-"+o[0]+'" value="'+o[0]+'"><span>'+o[1]+'</span></label>';}).join("");
+  return inline?'<div class="row">'+h+'</div>':h;
+}
+function picked(name){var el=$('input[name="'+name+'"]:checked',stage);return el?el.value:"";}
+var TFN=[["t","True"],["f","False"],["n","Not in the text"]];
+function norm(s){return s.trim().toLowerCase().replace(/[^a-z0-9]/g,"");}
+
+/* quiz: items = {id,type:"mc"|"tfn"|"text",q,opts,ans,hint}; ans for text = array of accepted answers */
+function quizHTML(items){
+  return items.map(function(it,i){
+    var q=(i+1)+". "+it.q,body;
+    if(it.type==="text"){return '<fieldset id="'+it.id+'"><legend><label for="'+it.id+'in">'+q+'</label></legend><input type="text" class="short" id="'+it.id+'in" autocomplete="off"><p class="fb"></p></fieldset>';}
+    body=it.type==="tfn"?radios(it.id,TFN,true):radios(it.id,it.opts);
+    return '<fieldset id="'+it.id+'"><legend>'+q+'</legend>'+body+'<p class="fb"></p></fieldset>';
+  }).join("");
+}
+function stuck(key,reveal,next){ /* after two failed checks a team may go on without the star */
+  S.tries=S.tries||{};S.tries[key]=(S.tries[key]||0)+1;save();
+  if(S.tries[key]<2||$("#skip")){return;}
+  var b=document.createElement("button");b.type="button";b.id="skip";b.className="btn ghost";b.textContent="We are stuck: show the answers and go on without this star";
+  $("#res").parentNode.appendChild(b);
+  b.addEventListener("click",function(){
+    reveal();
+    if(STARS.indexOf(key)>-1||BON.indexOf(key)>-1){S.skipped[key]=1;save();}
+    var c=$("#check");if(c){c.parentNode.removeChild(c);}
+    $("#res").textContent="Answers shown. No star for this task.";$("#res").style.color="var(--muted)";
+    if(b.parentNode){b.parentNode.removeChild(b);}
+    var nb=document.createElement("button");nb.type="button";nb.className="btn";nb.textContent="Go on";
+    $("#res").parentNode.appendChild(nb);nb.addEventListener("click",function(){go(next);});
+  });
+}
+function quizWire(items,starId,allow,next,doneLabel){
+  $("#check").addEventListener("click",function(){
+    var wrong=0;
+    items.forEach(function(it){
+      var ok=it.type==="text"?it.ans.indexOf(norm($("#"+it.id+"in").value))>-1:picked(it.id)===it.ans;
+      var f=document.getElementById(it.id);f.className=ok?"ok":"no";$(".fb",f).textContent=ok?"Correct.":it.hint;
+      if(!ok){wrong++;}
+    });
+    if(S.first[starId]===undefined){S.first[starId]=wrong;save();}
+    if(wrong===0){
+      award(starId,S.first[starId]<=allow?"bright":"faint");
+      $("#res").textContent="";
+      var b=$("#check"),nb=b.cloneNode(true);nb.textContent=doneLabel;b.parentNode.replaceChild(nb,b);
+      nb.addEventListener("click",function(){go(next);});
+    }else{$("#res").textContent=wrong+" answer"+(wrong>1?"s are":" is")+" not right yet. Read again and correct.";$("#res").style.color="var(--stop)";
+      stuck(starId,function(){items.forEach(function(it){var f=document.getElementById(it.id);if(it.type==="text"){$("#"+it.id+"in").value=it.ans[0];}else{document.getElementById(it.id+"-"+it.ans).checked=true;}f.className="ok";$(".fb",f).textContent="Answer shown.";});},next);}
+  });
+}
+function say(who,initial,color,html,right,think){
+  return '<div class="say'+(right?" r":"")+'"><div class="av" style="background:'+color+'" aria-hidden="true">'+initial+'</div><div class="col"><div class="who">'+who+'</div><div class="sb'+(think?" think":"")+'">'+html+'</div></div></div>';
+}
+var COL={omar:"#f6c650",fatuma:"#e08a63",jeri:"#7fcdc4",teacher:"#b9a7f0"};
+
+function deadEnd(key,title,text,back,backLabel){
+  S.dead[key]=(S.dead[key]||0)+1;save();
+  var at={d1:"d2",d2:"d2",b_d2:"b_d2",c_d1:"c_d1",c_d2:"c_d2",d_n5:"d_story",e_d1:"e_d1"}[key],sky=document.getElementById("sky");
+  sky.classList.add("dim");setTimeout(function(){sky.classList.remove("dim");},1500);
+  if(at&&!S.stars[at]){var sl=document.getElementById("slot-"+at);if(sl){sl.classList.remove("flicker");void sl.getBoundingClientRect();sl.classList.add("flicker");setTimeout(function(){sl.classList.remove("flicker");},1600);}}
+  stage.innerHTML='<section class="panel dead stack">'+art("road")+'<p class="eyebrow" style="color:var(--stop)">This path ends here</p><h2>'+title+'</h2>'+text+
+   '<p class="muted">Nobody is hurt. But this is not how Omar’s story goes on. Go back, read again and choose differently.</p>'+
+   '<button class="btn" type="button" id="back">'+backLabel+'</button></section>';
+  $("#back").addEventListener("click",function(){go(back);});
+  window.scrollTo(0,0);
+}
+function wireChoices(handler){$all(".choice",stage).forEach(function(b){b.addEventListener("click",function(){handler(b.getAttribute("data-c"));});});}
+function writer(opts){ /* opts: {id,min,max,needG:{group:n},labels:{group:text},needStrong,words:[{l,g,re,strong,hide}],key,star,next} */
+  var ta=$("#"+opts.id);ta.value=S[opts.key]||"";
+  var asis=document.createElement("button");asis.type="button";asis.className="btn ghost";asis.textContent="Hand it in as it is (no star)";
+  $("#done").parentNode.appendChild(asis);asis.addEventListener("click",function(){go(opts.next);});
+  var chips=$all("#marks .chip");
+  function upd(){
+    var t=ta.value,words=(t.trim().match(/\S+/g)||[]).length,c={},strong=0,ok=true,items=[],k,ci=0;
+    opts.words.forEach(function(w){var m=t.match(w.re),on=!!m;
+      if(!w.hide){var ch=chips[ci++];if(ch){ch.className="chip plain"+(on?" used":"");}}
+      if(on){c[w.g]=(c[w.g]||0)+(w.re.global?m.length:1);if(w.strong){strong++;}}});
+    items.push([words>=opts.min,"at least "+opts.min+" words ("+words+" so far"+(opts.max?"":", no upper limit")+")","at least "+opts.min+" words"]);
+    for(k in opts.needG){var n=c[k]||0;items.push([n>=opts.needG[k],opts.needG[k]+" "+opts.labels[k]+" ("+n+")"]);}
+    if(opts.needStrong){items.push([strong>=opts.needStrong,opts.needStrong+" strong "+(opts.key==="diary"?"adjective":"feeling word")+(opts.needStrong>1?"s":"")+" ("+strong+")"]);}
+    (opts.forbid||[]).forEach(function(f){items.push([!f.re.test(t),f.label]);});
+    items.forEach(function(x){if(!x[0]){ok=false;}});
+    $("#count").innerHTML='<span class="checks">'+items.map(function(x){return '<span class="ck'+(x[0]?' on':'')+'">'+(x[0]?'✓':'○')+' '+x[1]+'</span>';}).join("")+'</span>'+
+      (opts.max&&words>opts.max+10?'<span class="muted"> A bit long. Can you say it in fewer words?</span>':'');
+    var miss=items.filter(function(x){return !x[0];}).map(function(x){return x[2]||x[1].replace(/ \(.*\)$/,"");});
+    $("#done").disabled=!ok;
+    $("#need").textContent=ok?"":"Still missing: "+miss.join(" · ");
+    asis.disabled=words<Math.ceil(opts.min/2);
+    S[opts.key]=t;save();
+  }
+  var nd=document.createElement("p");nd.id="need";nd.className="needs";$("#done").parentNode.insertBefore(nd,$("#done"));
+  ta.addEventListener("input",upd);upd();
+  $("#done").addEventListener("click",function(){award(opts.star,"bright");go(opts.next);});
+}
+function badges(){
+  var dead=Object.keys(S.dead).reduce(function(a,k){return a+(S.dead[k]||0);},0),words=(String(S.letter||"").trim().match(/\S+/g)||[]).length;
+  return [
+    ["Steady path","No path ended in the whole journey.",S.done[4]&&dead===0],
+    ["Bright sky","All 15 stars shine brightly.",count(STARS,"bright")===15],
+    ["No help needed","Your team never used “We are stuck”.",S.done[4]&&!STARS.some(function(id){return S.skipped[id];})],
+    ["Goat whisperer","You found Brownie in all five chapters.",goatCount()===5],
+    ["Storyteller","Omar’s speech has 100 words or more.",words>=100],
+    ["Sharp eyes","You found every mistake in Sahra’s post at the first try.",S.first.x_hunt===0],
+    ["Shooting stars","You caught all three bonus stars.",count(BON)===3],
+    ["Goat family","You found both of Brownie’s little goats.",kidCount()===2]
+  ];
+}
+function badgeHTML(){
+  var b=badges(),n=b.filter(function(x){return x[2];}).length;
+  return '<section class="panel stack"><h3>Your badges: '+n+' of '+b.length+'</h3><div class="badges">'+b.map(function(x){
+    return '<div class="badge'+(x[2]?' won':'')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="'+starPoints(12,12,10.5)+'" fill="'+(x[2]?'#f6c650':'none')+'" stroke="'+(x[2]?'#f6c650':'#5b6699')+'" stroke-width="1.4"/></svg><b>'+x[0]+'</b><span>'+x[1]+'</span></div>';}).join("")+
+    '</div></section>';
+}
+function endScreen(o){
+  var ci=o.final?4:CHAPS.indexOf(o.list);if(ci>-1&&!S.done[ci]){S.done[ci]=1;save();}
+  var bright=count(o.list,"bright"),faint=count(o.list,"faint"),dead=o.deadKeys.reduce(function(a,k){return a+(S.dead[k]||0);},0);
+  stage.innerHTML='<section class="stack"><p class="eyebrow">'+o.eyebrow+'</p><h2>'+o.title+'</h2>'+(o.hero||'')+'</section>'+(o.story||'')+
+  '<section class="stack"><p class="lead" id="sum"></p>'+(o.reflect?'<p>'+o.reflect+'</p>':'')+'</section>'+
+  (o.text?'<div class="bubble" id="bub"></div>':'')+
+  (o.final?'<section class="panel stack"><h3>Show your teacher</h3><p class="muted">Copy your result, or show this screen.</p><pre class="out" id="out"></pre><button class="btn" type="button" id="copy">Copy our result</button><p class="fb" id="cres"></p></section>':'')+o.next;
+  $("#sum").textContent=(bright+faint)+" of "+o.list.length+" stars: "+bright+" bright"+(faint?", "+faint+" faint":"")+". Paths that ended: "+dead+"."+(o.final?" Brownie spotted: "+goatCount()+" of 5.":"");
+  if(o.text){$("#bub").textContent=o.text;}
+  var txt="The Stars in the Sky · "+o.label+"\nTeam: "+S.team+"\nStars: "+(bright+faint)+" of "+o.list.length+" (bright "+bright+", faint "+faint+") · Paths that ended: "+dead+(o.final?" · Brownie spotted: "+goatCount()+" of 5":"")+(o.text?"\n\n"+o.textLabel+":\n"+o.text:"");
+  if(!o.final){var nx0=$("#nextch");if(nx0){nx0.addEventListener("click",function(){go(o.nextScene);});}return;}
+  $("#out").textContent=txt;
+  $("#copy").addEventListener("click",function(){
+    var ok=function(){$("#cres").textContent="Copied.";$("#cres").style.color="var(--ok)";};
+    var no=function(){$("#cres").textContent="Copying is blocked here. Mark the text above and copy it by hand.";$("#cres").style.color="var(--stop)";};
+    try{navigator.clipboard.writeText(txt).then(ok,no);}catch(e){no();}
+  });
+  var nx=$("#nextch");if(nx){nx.addEventListener("click",function(){go(o.nextScene);});}
+}
+
+/* ---------- drawn scenes (original artwork for this game) ---------- */
+function person(x,y,s,c){return '<circle cx="'+x+'" cy="'+(y-s*1.5)+'" r="'+(s*0.3)+'" fill="'+c+'"/><path d="M'+(x-s*0.42)+' '+y+' Q'+x+' '+(y-s*1.9)+' '+(x+s*0.42)+' '+y+'Z" fill="'+c+'"/>';}
+function tent(x,y,w,h,c){return '<path d="M'+x+' '+y+' a'+(w/2)+' '+Math.min(h,w*0.36)+' 0 0 1 '+w+' 0Z" fill="'+c+'"/>';}
+function dots(n,seed,h){var o="",i;for(i=0;i<n;i++){seed=(seed*9301+49297)%233280;var x=seed/233280*600;seed=(seed*9301+49297)%233280;var y=seed/233280*h;o+='<circle cx="'+x.toFixed(0)+'" cy="'+y.toFixed(0)+'" r="1.2" fill="#c9d1f5" opacity=".7"/>';}return o;}
+var ARTS={
+ dawn:["Sunrise over the tents of the camp, with people queuing at a water tap",function(){
+  return '<defs><linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3568"/><stop offset=".6" stop-color="#d9774a"/><stop offset="1" stop-color="#f6c650"/></linearGradient></defs><rect width="600" height="170" fill="url(#gd)"/><circle cx="300" cy="142" r="44" fill="#fbe3a0"/><rect y="140" width="600" height="30" fill="#7a3a22"/>'+
+  tent(20,142,90,46,"#231a3a")+tent(120,142,70,36,"#2c2147")+tent(400,142,100,52,"#231a3a")+tent(510,142,80,40,"#2c2147")+
+  '<rect x="212" y="96" width="5" height="46" fill="#231a3a"/><rect x="212" y="96" width="22" height="5" fill="#231a3a"/><rect x="226" y="126" width="16" height="18" rx="3" fill="#f6c650"/>'+
+  person(262,144,20,"#231a3a")+person(288,144,22,"#231a3a")+person(314,144,17,"#231a3a")+person(338,144,21,"#231a3a")+person(364,144,19,"#231a3a")+
+  '<rect x="254" y="134" width="9" height="11" rx="2" fill="#f6c650"/><rect x="330" y="134" width="9" height="11" rx="2" fill="#f6c650"/>';}],
+ school:["A school wall with a blackboard, a tree and students in front of it",function(){
+  return '<rect width="600" height="170" fill="#1d2650"/><rect x="40" y="30" width="360" height="120" fill="#efe7d3"/><polygon points="30,30 220,6 410,30" fill="#c9643c"/><rect x="70" y="52" width="170" height="70" fill="#1f3b33" stroke="#7a5533" stroke-width="6"/><text x="155" y="84" text-anchor="middle" font-family="Trebuchet MS,sans-serif" font-size="20" fill="#f2f5ee">A B C</text><text x="155" y="108" text-anchor="middle" font-family="Trebuchet MS,sans-serif" font-size="16" fill="#f2f5ee">1 + 2 = 3</text><rect x="300" y="70" width="60" height="80" fill="#2b261e"/>'+
+  '<rect x="486" y="80" width="14" height="70" fill="#7a5533"/><circle cx="493" cy="62" r="42" fill="#3f8f7a"/><circle cx="455" cy="80" r="26" fill="#3f8f7a"/><circle cx="530" cy="82" r="28" fill="#347a68"/>'+
+  '<rect y="150" width="600" height="20" fill="#7a3a22"/>'+person(110,160,22,"#f6c650")+person(145,160,19,"#7fcdc4")+person(180,160,23,"#e08a63")+person(215,160,18,"#b9a7f0")+person(250,160,21,"#7fcdc4")+person(440,160,20,"#e08a63");}],
+ office:["A long queue of people in front of an office with a notice board",function(){
+  var q="",i,c=["#e08a63","#7fcdc4","#f6c650","#b9a7f0","#c9d1f5","#e08a63","#7fcdc4","#f6c650"];for(i=0;i<8;i++){q+=person(250+i*42,160,18+(i%3)*3,c[i]);}
+  return '<rect width="600" height="170" fill="#131936"/>'+dots(30,5,70)+'<rect x="20" y="40" width="200" height="110" fill="#2a3568"/><rect x="20" y="30" width="200" height="14" fill="#3d6fa5"/><rect x="40" y="58" width="70" height="80" fill="#efe7d3"/><rect x="48" y="68" width="54" height="5" fill="#2b261e"/><rect x="48" y="80" width="54" height="5" fill="#9b927e"/><rect x="48" y="92" width="54" height="5" fill="#9b927e"/><rect x="46" y="102" width="58" height="9" fill="#f6c650"/><rect x="48" y="116" width="54" height="5" fill="#9b927e"/><rect x="140" y="80" width="56" height="70" fill="#0c1027"/><text x="168" y="70" text-anchor="middle" font-family="Trebuchet MS,sans-serif" font-size="13" font-weight="700" fill="#eef0f8">OFFICE</text><rect y="150" width="600" height="20" fill="#3a2230"/>'+q;}],
+ wait:["Moons and tally marks: many months of waiting next to a small tent",function(){
+  var m="",t="",i,j;for(i=0;i<9;i++){m+='<circle cx="'+(60+i*60)+'" cy="46" r="18" fill="#efe7d3"/><circle cx="'+(60+i*60+(i-4)*9)+'" cy="46" r="18" fill="#131936"/>';}
+  for(i=0;i<7;i++){for(j=0;j<4;j++){t+='<line x1="'+(150+i*60+j*9)+'" y1="96" x2="'+(150+i*60+j*9)+'" y2="126" stroke="#aab2d2" stroke-width="3" stroke-linecap="round"/>';}t+='<line x1="'+(145+i*60)+'" y1="122" x2="'+(182+i*60)+'" y2="100" stroke="#f6c650" stroke-width="3" stroke-linecap="round"/>';}
+  return '<rect width="600" height="170" fill="#131936"/>'+dots(40,11,90)+m+t+'<rect y="150" width="600" height="20" fill="#3a2230"/>'+tent(30,150,90,48,"#2a3568")+person(96,152,18,"#f6c650");}],
+ plane:["A plane flying through the night sky above the clouds",function(){
+  return '<defs><linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1027"/><stop offset="1" stop-color="#2a3568"/></linearGradient></defs><rect width="600" height="170" fill="url(#gp)"/>'+dots(60,3,120)+'<circle cx="520" cy="40" r="20" fill="#efe7d3"/><path d="M30 140 Q180 120 300 86" fill="none" stroke="#f6c650" stroke-width="3" stroke-dasharray="3 9" stroke-linecap="round"/><g transform="translate(300,80) rotate(-14)"><ellipse cx="40" cy="0" rx="62" ry="11" fill="#eef0f8"/><polygon points="30,0 4,36 24,36 62,0" fill="#c9d1f5"/><polygon points="36,-4 20,-28 34,-28 58,-4" fill="#c9d1f5"/><polygon points="-18,-2 -30,-26 -14,-26 0,-4" fill="#c9643c"/><circle cx="84" cy="-2" r="3" fill="#131936"/></g><ellipse cx="120" cy="160" rx="110" ry="18" fill="#3a467d"/><ellipse cx="430" cy="164" rx="150" ry="20" fill="#3a467d"/><ellipse cx="270" cy="170" rx="90" ry="14" fill="#4a5690"/>';}],
+ shoot:["Shooting stars above the domed shelters of the camp at night",function(){
+  var t="",i;for(i=0;i<9;i++){t+=tent(i*70-10,150,80+(i%3)*12,40,i%2?"#1d2347":"#232a55");}
+  return '<rect width="600" height="170" fill="#0c1027"/>'+dots(80,23,140)+
+  '<line x1="90" y1="22" x2="210" y2="58" stroke="#f6c650" stroke-width="2.5" stroke-linecap="round" opacity=".9"/><circle cx="210" cy="58" r="4" fill="#fff3c4"/>'+
+  '<line x1="330" y1="14" x2="420" y2="40" stroke="#f6c650" stroke-width="2" stroke-linecap="round" opacity=".7"/><circle cx="420" cy="40" r="3" fill="#fff3c4"/>'+
+  '<line x1="470" y1="60" x2="540" y2="80" stroke="#f6c650" stroke-width="1.6" stroke-linecap="round" opacity=".6"/><circle cx="540" cy="80" r="2.5" fill="#fff3c4"/>'+
+  '<rect y="150" width="600" height="20" fill="#1a1530"/>'+t+'<rect x="402" y="118" width="16" height="12" rx="2" fill="#f6c650"/><circle cx="410" cy="116" r="12" fill="#f6c650" opacity=".25"/>';}],
+ tucson:["A quiet desert street in Tucson with cactuses, mountains and a small house",function(){
+  function cactus(x,h){return '<rect x="'+x+'" y="'+(132-h)+'" width="14" height="'+h+'" rx="7" fill="#2f6b4f"/><path d="M'+(x-12)+' '+(132-h*0.7)+' v'+(h*0.3)+' h14" fill="none" stroke="#2f6b4f" stroke-width="9" stroke-linecap="round"/><path d="M'+(x+26)+' '+(132-h*0.85)+' v'+(h*0.3)+' h-14" fill="none" stroke="#2f6b4f" stroke-width="9" stroke-linecap="round"/>';}
+  return '<defs><linearGradient id="gt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb7d9"/><stop offset="1" stop-color="#f6dfae"/></linearGradient></defs><rect width="600" height="170" fill="url(#gt)"/><circle cx="500" cy="38" r="22" fill="#fff3c4"/><polygon points="0,110 90,60 170,100 260,50 360,104 450,70 600,112 600,134 0,134" fill="#b0613f"/><rect y="130" width="600" height="14" fill="#d9a066"/><rect y="144" width="600" height="26" fill="#5b5f6b"/><path d="M10 157 H590" stroke="#f6dfae" stroke-width="3" stroke-dasharray="26 22"/>'+cactus(70,60)+cactus(540,46)+'<rect x="250" y="88" width="130" height="44" fill="#efe7d3"/><rect x="244" y="82" width="142" height="8" fill="#c9643c"/><rect x="268" y="102" width="20" height="30" fill="#2b261e"/><rect x="310" y="100" width="24" height="18" fill="#7fb7d9"/><rect x="344" y="100" width="24" height="18" fill="#7fb7d9"/>';}],
+ road:["A road that ends at a barrier",function(){
+  var s="",i;for(i=0;i<9;i++){s+='<polygon points="'+(190+i*26)+',70 '+(203+i*26)+',70 '+(193+i*26)+',92 '+(180+i*26)+',92" fill="#f09a7a"/>';}
+  return '<rect width="600" height="130" fill="#1b1326"/><polygon points="240,130 360,130 320,20 280,20" fill="#2a3568"/><path d="M300 130 V24" stroke="#aab2d2" stroke-width="3" stroke-dasharray="10 12"/><rect x="176" y="70" width="248" height="22" fill="#efe7d3"/>'+s+'<rect x="186" y="92" width="8" height="30" fill="#efe7d3"/><rect x="406" y="92" width="8" height="30" fill="#efe7d3"/>';}],
+ bus:["A bus leaving at sunrise while one person stays behind and waves",function(){
+  return '<defs><linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3568"/><stop offset=".7" stop-color="#d9774a"/><stop offset="1" stop-color="#f6c650"/></linearGradient></defs><rect width="600" height="170" fill="url(#gb)"/>'+dots(18,9,50)+'<rect y="142" width="600" height="28" fill="#7a3a22"/>'+tent(10,144,80,42,"#231a3a")+person(130,146,24,"#e08a63")+'<path d="M138 116 L156 92" stroke="#e08a63" stroke-width="6" stroke-linecap="round"/><rect x="380" y="84" width="170" height="56" rx="8" fill="#efe7d3"/><rect x="380" y="118" width="170" height="10" fill="#c9643c"/><rect x="394" y="94" width="24" height="18" fill="#2a3568"/><rect x="424" y="94" width="24" height="18" fill="#2a3568"/><rect x="454" y="94" width="24" height="18" fill="#2a3568"/><rect x="484" y="94" width="24" height="18" fill="#2a3568"/><rect x="516" y="94" width="26" height="26" fill="#2a3568"/><circle cx="412" cy="142" r="11" fill="#231a3a"/><circle cx="518" cy="142" r="11" fill="#231a3a"/><circle cx="350" cy="140" r="14" fill="#b0613f" opacity=".7"/><circle cx="322" cy="134" r="10" fill="#b0613f" opacity=".5"/><circle cx="300" cy="140" r="7" fill="#b0613f" opacity=".35"/>';}],
+ route:["The route of the journey: Dadaab, Nairobi, Europe, New York, Tucson. Not to scale.",function(){
+  var p=[[540,120,"Dadaab"],[440,138,"Nairobi"],[330,52,"Europe"],[190,70,"New York"],[60,112,"Tucson"]],o='<rect width="600" height="170" rx="14" fill="#1d2650"/><path d="M540 120 L440 138 Q400 60 330 52 Q250 40 190 70 Q110 80 60 112" fill="none" stroke="#f6c650" stroke-width="3" stroke-dasharray="3 9" stroke-linecap="round"/>';
+  p.forEach(function(q,i){o+='<circle cx="'+q[0]+'" cy="'+q[1]+'" r="'+(i===0||i===4?9:6)+'" fill="'+(i===0?"#c9643c":i===4?"#f6c650":"#eef0f8")+'"/><text x="'+q[0]+'" y="'+(q[1]+(i===2||i===3?-14:26))+'" text-anchor="middle" font-family="Trebuchet MS,sans-serif" font-size="15" font-weight="700" fill="#eef0f8">'+q[2]+'</text>';});
+  return o+'<text x="590" y="162" text-anchor="end" font-family="Trebuchet MS,sans-serif" font-size="11" fill="#aab2d2">the route in this game · not to scale</text>';}]
+};
+ARTS.poem=["A night sky full of stars. One big star stands alone; around it, millions of small stars are joined into constellations.",function(){
+  var o='<rect width="600" height="170" fill="#0c1027"/>'+dots(140,21,170);
+  o+='<polygon points="'+starPoints(90,70,26)+'" fill="#7fb7d9" opacity=".9"/>';
+  var cons=[[[230,40],[270,62],[318,48],[352,80],[398,66]],[[440,110],[478,84],[520,98],[548,62]],[[250,120],[296,134],[340,116]]];
+  cons.forEach(function(c,k){var d="M"+c.map(function(q){return q[0]+" "+q[1];}).join(" L");o+='<path class="draw" style="animation-delay:'+(k*0.6)+'s" d="'+d+'" fill="none" stroke="#f6c650" stroke-width="1.6" stroke-linecap="round"/>';c.forEach(function(q){o+='<polygon points="'+starPoints(q[0],q[1],6)+'" fill="#f6c650"/>';});});
+  return o;}];
+function art(name){var a=ARTS[name],h=name==="road"?130:170;return '<svg class="art" viewBox="0 0 600 '+h+'" role="img" aria-label="'+a[0]+'">'+a[1]()+'</svg>';}
+var TSTEPS=["The envelope","Goodbye"];
+function tline(step){return '<div class="tl" role="img" aria-label="Step '+(step+1)+' of 2 in the years of waiting">'+TSTEPS.map(function(t,i){return '<span class="'+(i<step?"past":i===step?"now":"")+'"><i></i>'+t+'</span>';}).join("")+'</div>';}
+
+/* ---------- the final picture: from Dadaab to a new life, drawn with the team's own stars ---------- */
+function finalArt(){
+  var W=600,H=300,o='<defs><linearGradient id="gf" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0c1027"/><stop offset=".55" stop-color="#2a3568"/><stop offset=".85" stop-color="#d9774a"/><stop offset="1" stop-color="#f6c650"/></linearGradient></defs>';
+  o+='<rect width="'+W+'" height="'+H+'" fill="url(#gf)"/>'+dots(60,17,180).replace(/cx="(\d+)"/g,function(m,x){return +x>360?'cx="-20"':m;});
+  o+='<circle cx="560" cy="250" r="46" fill="#fbe3a0" opacity=".9"/>';
+  o+='<path d="M0 252 Q80 238 190 248 L190 300 L0 300Z" fill="#7a3a22"/><path d="M410 250 Q500 238 600 246 L600 300 L410 300Z" fill="#4a5d3a"/>';
+  o+='<path d="M8 252 q22 -34 44 0Z" fill="#efe7d3"/><path d="M58 252 q18 -28 36 0Z" fill="#dcd3bd"/><path d="M100 253 q24 -38 48 0Z" fill="#efe7d3"/><path d="M150 251 q15 -24 30 0Z" fill="#cfc6ae"/>';
+  o+=person(62,256,16,"#e08a63")+'<path d="M66 232 L78 214" stroke="#e08a63" stroke-width="5" stroke-linecap="round"/>';
+  [[430,206,44,"#efe7d3"],[482,214,36,"#e7d9c2"],[526,200,48,"#efe7d3"]].forEach(function(h){o+='<rect x="'+h[0]+'" y="'+h[1]+'" width="'+h[2]+'" height="'+(250-h[1])+'" fill="'+h[3]+'"/><polygon points="'+(h[0]-4)+','+h[1]+' '+(h[0]+h[2]/2)+','+(h[1]-18)+' '+(h[0]+h[2]+4)+','+h[1]+'" fill="#c9643c"/><rect x="'+(h[0]+8)+'" y="'+(h[1]+12)+'" width="10" height="10" fill="#f6c650"/>';});
+  o+=person(452,256,18,"#f6c650")+person(472,256,15,"#7fcdc4");
+  o+='<path id="arc" class="draw slow" d="M80 214 C200 40 400 40 470 196" fill="none" stroke="#eef0f8" stroke-width="2.4" stroke-dasharray="4 9" stroke-linecap="round"/>';
+  var n=STARS.length;
+  STARS.forEach(function(id,i){var t=(i+0.5)/n,x=Math.pow(1-t,3)*80+3*Math.pow(1-t,2)*t*200+3*(1-t)*t*t*400+Math.pow(t,3)*470,y=Math.pow(1-t,3)*214+3*Math.pow(1-t,2)*t*40+3*(1-t)*t*t*40+Math.pow(t,3)*196,st=S.stars[id];
+    o+='<polygon class="pop" style="animation-delay:'+(0.6+i*0.12).toFixed(2)+'s" points="'+starPoints(x,y-22,st?9:6)+'" fill="'+(st==="bright"?"#f6c650":st==="faint"?"#8f7a45":"none")+'" stroke="'+(st?"none":"#aab2d2")+'" stroke-width="1.2"/>';});
+  o+='<text x="96" y="286" text-anchor="middle" font-family="Trebuchet MS,sans-serif" font-size="15" font-weight="700" fill="#eef0f8">Dadaab, Kenya</text>';
+  o+='<text x="492" y="286" text-anchor="middle" font-family="Trebuchet MS,sans-serif" font-size="15" font-weight="700" fill="#1c1503">A new life in the USA</text>';
+  return '<svg class="art hero" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Omar and Hassan’s journey from the camp in Dadaab to a new life in the USA. Your team’s stars light up along the way.">'+o+'</svg>';
+}
+/* ======================= CHAPTER 1 TEXTS ======================= */
+var NOTICE='<div class="pin" aria-hidden="true"></div><div class="paper">'+
+ '<h3>IFO CAMP · BLOCK A2<br>Notices for this week</h3>'+
+ '<div class="n"><b>1</b><p><b>Water.</b> Because the main '+g("pump","a machine that moves water")+' is being repaired, the afternoon opening of the '+g("tap","the place where water comes out of a pipe")+' at Block A2 is temporarily cancelled. Until further notice, water is available from 6 a.m. to 10 a.m. only. Families of up to six people may fill four '+g("containers","things you carry water in, for example a canister")+'; larger families may fill six. Anyone who arrives after the tap has closed will have to wait until the next morning, so please plan ahead and '+g("queue","to stand in a line and wait")+' calmly.</p></div>'+
+ '<div class="n"><b>2</b><p><b>Food.</b> The next food '+g("distribution","giving something out to many people")+' takes place on Thursday at the distribution centre. Every family must show its '+g("ration card","a card that shows how much food your family gets")+'. If you have lost your card, report it at the UNHCR office by Wednesday and you will receive a replacement paper. Without a card or a replacement paper, no food can be given out, even if the staff know you.</p></div>'+
+ '<div class="n"><b>3</b><p><b>School.</b> Children who have never been to school can '+g("register","to put your name on the official list")+' at the primary school today, Monday, until 12 noon. There are no school fees and a uniform is not required. Newly registered students join their class tomorrow at 7:30 a.m. and are supposed to be on time.</p></div>'+
+ '</div>';
+
+var Q1=[
+ {id:"q1",type:"mc",q:"Why can nobody get water in the afternoon this week?",opts:[["a","There is not enough water for the whole camp."],["b","The tap at Block A2 is broken."],["c","A machine that the tap needs is being repaired."],["d","Too many people arrived late last week."]],ans:"c",hint:"Read the first sentence of notice 1 closely. What exactly is being repaired?"},
+ {id:"q2",type:"text",q:"Omar lives with Hassan and Fatuma. How many containers may they fill? Write the number.",ans:["4","four"],hint:"How many people are in Omar’s family? Check the rule for that family size."},
+ {id:"q4",type:"tfn",q:"“A family that lost its ration card on Tuesday can still get food on Thursday.”",ans:"t",hint:"What can a family do by Wednesday?"},
+ {id:"q6",type:"tfn",q:"“More than 1,000 children go to the primary school.”",ans:"n",hint:"Does the board give any number of students?"},
+];
+
+/* ======================= CHAPTER 2 TEXTS ======================= */
+var AMINA='<article class="news"><div class="mast"><span>A letter from Kakuma</span><span>read out by Omar’s teacher</span></div>'+
+ '<p class="by">Written for this game. Amina is an invented person, but stories like hers are common.</p>'+
+ '<p>“My name is Amina and I am fourteen. Since my mother found work at the market, I stay at home to look after my three little brothers. I am supposed to sit my final exam in November, but I have not been in class for months. At night I study with a solar lamp that four families share. Sometimes I think school is not for girls like me. What would you do?”</p></article>';
+
+var RULES='<div class="board">'+
+ '<h3>Ifo Primary School · What we expect</h3>'+
+ '<div class="n"><b>1</b><p>Students are supposed to be in class by 7:30 a.m.</p></div>'+
+ '<div class="n"><b>2</b><p>If you cannot come, you are supposed to tell your teacher the next day.</p></div>'+
+ '<div class="n"><b>3</b><p>You are not supposed to leave the classroom during lessons.</p></div>'+
+ '<div class="n"><b>4</b><p>Students who are tired or hungry should talk to their teacher. We ought to help each other.</p></div>'+
+ '</div>';
+
+var GRAM=[
+ ["Teacher: “You look tired, Omar. You "," go to bed earlier.”",["should","shall","were supposed to"],"should"],
+ ["Omar: “Your bag looks heavy, Jeri. "," I carry it for you?”",["Ought","Am I supposed","Shall"],"Shall"],
+ ["Jeri: “I haven’t seen the exam, but it "," be really hard. Everybody says so.”",["shall","is supposed to","ought"],"is supposed to"],
+ ["You "," leave the classroom during lessons. It is against the rules.",["shall not to","aren’t supposed to","don’t should"],"aren’t supposed to"],
+ ["Teacher: “The exam is in three weeks. You "," start revising now, or you will not pass.”",["are supposed","shall to","had better"],"had better"]
+];
+
+/* ======================= SCENES ======================= */
+var SCENES={};
+
+SCENES.title=function(){
+  var s1=count(C1),s2=count(C2),s3=count(C3),s4=count(C4),s5=count(C5);
+  stage.innerHTML='<section class="stack"><p class="eyebrow">A journey in five chapters</p><h1>The Stars in the Sky</h1>'+art("dawn")+
+  '<p class="lead">Walk with Omar from Dadaab towards a new sky. In every chapter you read, decide and write. Each task you finish lights a star. The whole journey takes about an hour.</p><p class="sb-row"><button class="btn ghost" type="button" id="replay">Watch the intro again</button><button class="btn ghost" type="button" id="contsave">Continue a saved game</button></p></section>'+
+  '<section class="panel stack"><h3>How it works</h3>'+
+  '<p>Work in a team of three or four. Read carefully, because every decision depends on something you have read. Words with a dotted line can be tapped for an explanation.</p>'+
+  '<p>A wrong decision does not hurt anyone, but it can close Omar’s path. Then you go back a little and try again. Your star will shine less brightly.</p>'+
+  '<p>If your team is really stuck on a task, you can see the answers and go on without that star. At the end, compare your sky with the other teams.</p>'+
+  '<p>Somewhere in every chapter, Fatuma’s goat Brownie is hiding. If you spot her, tap her. Brownie is not the only surprise in this game, and at the end you can collect badges.</p>'+
+  '<p>Finished early? After Chapter 5, a bonus chapter with three harder stars opens.</p>'+
+  '<label for="team"><b>Your team name</b> <span class="muted">(a made-up name, not your real names)</span></label><input type="text" id="team" maxlength="30" autocomplete="off" placeholder="e.g. Block A2"><p class="need" id="need" hidden>Type your team name first. Then choose a chapter.</p>'+
+  (API?'<p class="share">Your team name and your stars appear on your teacher’s class screen.</p>':'')+
+  '<div class="chapters">'+
+  '<button class="chap" type="button" data-s="intro"><span class="eyebrow">Chapter 1</span><b>A day in Dadaab</b><span class="muted">'+s1+' of '+C1.length+' stars'+(S.done[0]?' · <span class="fin">finished</span>':'')+'</span></button>'+
+  '<button class="chap" type="button" data-s="b_intro"><span class="eyebrow">Chapter 2</span><b>School</b><span class="muted">'+s2+' of '+C2.length+' stars'+(S.done[1]?' · <span class="fin">finished</span>':'')+'</span></button>'+
+  '<button class="chap" type="button" data-s="c_intro"><span class="eyebrow">Chapter 3</span><b>The interview</b><span class="muted">'+s3+' of '+C3.length+' stars'+(S.done[2]?' · <span class="fin">finished</span>':'')+'</span></button>'+
+  '<button class="chap" type="button" data-s="d_intro"><span class="eyebrow">Chapter 4</span><b>Waiting and goodbye</b><span class="muted">'+s4+' of '+C4.length+' stars'+(S.done[3]?' · <span class="fin">finished</span>':'')+'</span></button>'+
+  '<button class="chap" type="button" data-s="e_intro"><span class="eyebrow">Chapter 5</span><b>A new sky</b><span class="muted">'+s5+' of '+C5.length+' stars'+(S.done[4]?' · <span class="fin">finished</span>':'')+'</span></button>'+
+  '<button class="chap bonus'+(S.done[4]?'':' locked')+'" type="button" id="bonuschap" aria-disabled="'+(S.done[4]?'false':'true')+'"><span class="eyebrow">Bonus</span><b>Shooting stars</b><span class="muted">'+(S.done[4]?count(BON)+' of 3 bonus stars':'Opens when Chapter 5 is finished')+'</span></button>'+
+  '</div><div id="cwarn"></div></section>';
+  $("#team").value=S.team||"";
+  $("#replay").addEventListener("click",function(){showIntro(true);});
+  $("#contsave").addEventListener("click",function(){SaveBox.load();});
+  var CH_START=["intro","b_intro","c_intro","d_intro","e_intro"],CH_NAME=["A day in Dadaab","School","The interview","Waiting and goodbye","A new sky"];
+  var tin=$("#team");
+  tin.addEventListener("input",function(){if(tin.value.trim()){tin.classList.remove("missing");$("#need").hidden=true;}});
+  function begin(k){S.team=tin.value.trim();go(CH_START[k]);}
+  $("#bonuschap").addEventListener("click",function(){
+    if(!tin.value.trim()){tin.classList.add("missing");$("#need").hidden=false;try{tin.focus();}catch(e){}return;}
+    if(!S.done[4]){$("#cwarn").innerHTML='<div class="panel stack cwarn" role="status"><p><b>The bonus chapter is still locked.</b> Finish Chapter 5 first, then the shooting stars appear.</p></div>';$("#cwarn").scrollIntoView({block:"center"});return;}
+    S.team=tin.value.trim();go("x_intro");});
+  $all(".chap[data-s]",stage).forEach(function(b,k){b.addEventListener("click",function(){
+    if(!tin.value.trim()){tin.classList.add("missing");$("#need").hidden=false;try{tin.focus();}catch(e){}tin.scrollIntoView({block:"center",behavior:RM?"auto":"smooth"});return;}
+    var j=-1,i;for(i=0;i<k;i++){if(!S.done[i]){j=i;break;}}
+    if(j<0||S.done[k]){begin(k);return;}
+    var w=$("#cwarn");
+    w.innerHTML='<div class="panel stack cwarn" role="alert"><h3>Are you sure?</h3><p>Your team has not finished <b>Chapter '+(j+1)+': '+CH_NAME[j]+'</b> yet. The chapters follow Omar’s journey in order, and each one builds on the one before.</p><p>Do you really want to start with <b>Chapter '+(k+1)+'</b> before finishing the chapter'+(k-j>1?'s':'')+' before it?</p>'+
+      '<div class="row"><button class="btn" type="button" id="cw-back">Go to Chapter '+(j+1)+'</button><button class="btn ghost" type="button" id="cw-go">Yes, start Chapter '+(k+1)+'</button></div></div>';
+    $("#cw-back").addEventListener("click",function(){begin(j);});
+    $("#cw-go").addEventListener("click",function(){begin(k);});
+    w.scrollIntoView({block:"center",behavior:RM?"auto":"smooth"});try{$("#cw-back").focus({preventScroll:true});}catch(e){}
+  });});
+};
+
+/* ---------- chapter 1 ---------- */
+SCENES.intro=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Chapter 1</p><h2>A day in Dadaab</h2>'+
+  '<figure class="fig"><img src="img/dadaab-shelters.jpg" alt="Photo: round shelters covered with white plastic sheets on red earth in the Dadaab camps, under a wide sky"><figcaption>Shelters in the Dadaab camps, July 2011. Photo: Pete Lewis / DFID, CC BY 2.0, via Wikimedia Commons</figcaption></figure>'+
+  '<p class="lead">Monday morning, just after nine. The sun is already burning over Ifo, one of the camps of Dadaab.</p>'+
+  '<p>Omar stands in front of the notice board of Block A2 with two empty water containers. But he is not really reading. He is thinking about what Salan, the community leader, told him yesterday: there is a place for him at school.</p>'+
+  '<p>School! Omar has never sat in a classroom. But who would fetch the water? And who would stay with Hassan, who needs him all day long?</p>'+
+  '<p><b>Water, school, his brother: Omar has so many things to think about today. Help him.</b></p>'+
+  '<button class="btn" type="button" id="n">Read the notice board with Omar</button></section>';
+  $("#n").addEventListener("click",function(){go("notice");});
+};
+
+SCENES.notice=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Star 1 · Reading</p><h2>The notice board</h2><p>Read the notices carefully. Some answers are not written in the text word for word, so you have to think. Try to get every answer right.</p></section>'+NOTICE+
+  '<section class="panel task"><h3>Check what you understood</h3>'+quizHTML(Q1)+
+  '<button class="btn" type="button" id="check">Check our answers</button><p id="res" class="fb"></p></section>';
+  quizWire(Q1,"notice",1,"d1","A star is yours. Go on");
+};
+
+SCENES.d1=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Decision 1 of 2</p><h2>Water or school?</h2>'+
+  '<p>Omar looks at the empty containers, then at the road to the school.</p>'+
+  '<div class="facts"><div class="fact"><b>9:15</b>the time now</div><div class="fact"><b>40 min</b>to queue at the tap</div><div class="fact"><b>20 min</b>to walk to the school</div></div>'+
+  '<p><b>What should Omar do? Use what you know from the notice board.</b></p>'+
+  '<div class="choices">'+
+  '<button class="choice" type="button" data-c="a">Run to the school now and register. He can fetch the water in the afternoon.</button>'+
+  '<button class="choice" type="button" data-c="b">Queue for water first. After that, walk to the school and register.</button>'+
+  '<button class="choice" type="button" data-c="c">Fetch the water and forget about school. He can still register next year.</button>'+
+  '</div></section>';
+  wireChoices(function(c){
+    if(c==="a"){deadEnd("d1","The tap is closed","<p>Omar registers at school and runs back, proud and out of breath. But at the tap nobody is waiting any more. It closed at ten, and the afternoon opening is cancelled.</p><p>Tonight Fatuma cannot cook and Hassan is thirsty. Omar thinks: <i>School is not for boys like me. My family needs me here.</i> The next morning he does not go to class.</p>","reread","Go back to the notice board");}
+    else if(c==="c"){deadEnd("d1","Next year never comes","<p>The containers are full, and Omar feels safe. But next year there is another reason to wait, and the year after that as well.</p><p>Omar never sits in a classroom. Without school, he cannot learn English, and many doors stay closed.</p>","reread","Go back to the notice board");}
+    else{
+      stage.innerHTML='<section class="panel real stack"><p class="eyebrow">Good decision · one more to go for the star</p><h2>Both are possible</h2><p>The tap closes at ten and registration closes at noon. So Omar queues first, carries the water home and then walks to the school. At 11:30 his name is on the list.</p><p>Careful reading gave him enough time for both.</p><button class="btn" type="button" id="n">Walk home with Jeri</button></section>';
+      $("#n").addEventListener("click",function(){go("words");});
+      window.scrollTo(0,0);
+    }
+  });
+};
+
+SCENES.reread=function(){
+  var q=[{id:"r1",type:"mc",q:"Which closes first this Monday?",opts:[["a","School registration"],["b","The water tap"],["c","They close at the same time"]],ans:"b",hint:"Compare: water until …, registration until …"}];
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Look again</p><h2>Back at the notice board</h2><p>Read notice 1 and notice 3 again. Compare the times.</p></section>'+NOTICE+
+  '<section class="panel task">'+quizHTML(q)+'<button class="btn" type="button" id="check">Check</button><p id="res" class="fb"></p></section>';
+  $("#check").addEventListener("click",function(){
+    var ok=picked("r1")==="b",f=$("#r1");f.className=ok?"ok":"no";$(".fb",f).textContent=ok?"Correct.":q[0].hint;
+    if(ok){setTimeout(function(){go("d1");},700);}
+  });
+};
+
+SCENES.words=function(){
+  var lines=[
+    ["Jeri","J","jeri","Do you remember your first day here in the ","refugee camp","?"],
+    ["Omar","O","omar","Not really. I was four when Hassan and I ","fled"," from Somalia."],
+    ["Jeri","J","jeri","Because of the ","civil war",", like my family."],
+    ["Omar","O","omar","Yes. And then I met you. You have been my ","best friend"," ever since."],
+    ["Jeri","J","jeri","And Salan? I know his face, but I have never really talked to him. For me he is just an ","acquaintance","."]
+  ];
+  var bank=["acquaintance","refugee camp","border","girlfriend","fled","orphan","best friend","civil war"];
+  var justFilled=-1,fill=lines.map(function(){return "";}),active=0,msg="";
+  function draw(){
+    var h='<section class="stack"><p class="eyebrow">Star 2 · Words</p><h2>On the way home</h2><p>Omar and his friend Jeri talk on the way back to Block A2. Complete their conversation. Tap a gap, then tap a word. Three words are not needed.</p></section><section class="panel task"><div class="talk">';
+    lines.forEach(function(l,i){h+=say(l[0],l[1],COL[l[2]],l[3]+'<button type="button" class="gap'+(i===active?" active":"")+(i===justFilled?" slotin":"")+'" data-i="'+i+'" aria-label="Gap '+(i+1)+'">'+(fill[i]||"&nbsp;")+'</button>'+l[5],l[2]==="omar");});
+    h+='</div><div class="bank">';
+    bank.forEach(function(w){h+='<button type="button" class="chip" data-w="'+w+'"'+(fill.indexOf(w)>-1?" disabled":"")+'>'+w+'</button>';});
+    h+='</div><button class="btn" type="button" id="check">Check the conversation</button><p class="fb" id="res" style="color:var(--stop)">'+msg+'</p></section>';
+    stage.innerHTML=h;
+    $all(".gap",stage).forEach(function(b){b.addEventListener("click",function(){var i=+b.getAttribute("data-i");if(fill[i]){fill[i]="";}active=i;msg="";draw();});});
+    $all(".chip",stage).forEach(function(b){b.addEventListener("click",function(){
+      if(active<0||fill[active]){active=fill.indexOf("");}
+      if(active<0){return;}
+      fill[active]=b.getAttribute("data-w");justFilled=active;active=fill.indexOf("");msg="";draw();justFilled=-1;});});
+    $("#check").addEventListener("click",function(){
+      if(fill.indexOf("")>-1){msg="Fill every gap first.";draw();return;}
+      var wrong=[];lines.forEach(function(l,i){if(fill[i]!==l[4]){wrong.push(i);}});
+      if(S.first.words===undefined){S.first.words=wrong.length;save();}
+      if(!wrong.length){
+        award("words",S.first.words<=1?"bright":"faint");
+        $all(".gap",stage).forEach(function(x){x.className="gap ok";x.disabled=true;});
+        $all(".chip",stage).forEach(function(x){x.disabled=true;});
+        var b=$("#check"),nb=b.cloneNode(true);nb.textContent="Another star. Go on";b.parentNode.replaceChild(nb,b);
+        nb.addEventListener("click",function(){go("voices");});
+      }else{
+        wrong.forEach(function(i){fill[i]="";});active=wrong[0];
+        msg=wrong.length+" word"+(wrong.length>1?"s do":" does")+" not fit. Those gaps are empty again.";draw();
+        stuck("words",function(){lines.forEach(function(l,i){fill[i]=l[4];});active=-1;msg="";draw();$all(".gap,.chip",stage).forEach(function(x){x.disabled=true;});},"voices");
+      }
+    });
+  }
+  draw();
+};
+
+SCENES.voices=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Tuesday morning</p><h2>Three voices</h2>'+
+  '<p>Tuesday, 7 a.m., Omar’s first school day. Hassan is holding on to his shirt and will not let go. Omar hears three voices.</p>'+
+  '<div class="talk">'+
+  say("Fatuma","F",COL.fatuma,"You should go, Omar. I will look after Hassan today and every school day. He is safe with me, and he knows me.")+
+  say("Jeri","J",COL.jeri,"Hurry up! We are supposed to be there at 7:30. And you can’t bring Hassan. The classroom is so full that some of us sit on the floor.",true)+
+  say("The voice in Omar’s head","O",COL.omar,"I ought to stay. I am his brother. I am the only family he has. What if he needs me?",false,true)+
+  '</div><button class="btn" type="button" id="n">Decide with Omar</button></section>';
+  $("#n").addEventListener("click",function(){go("d2");});
+};
+
+SCENES.d2=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Star 3 · Decision 2 of 2</p><h2>Who looks after Hassan?</h2>'+
+  '<p>Hassan is still holding Omar’s shirt. It is 7:10 a.m.</p><p><b>What should Omar do?</b></p>'+
+  '<div class="choices">'+
+  '<button class="choice" type="button" data-c="a">Stay at home. Hassan needs his brother more than Omar needs school.</button>'+
+  '<button class="choice" type="button" data-c="b">Take Hassan to school with him, so they can stay together.</button>'+
+  '<button class="choice" type="button" data-c="c">Trust Fatuma, say goodbye to Hassan and go to school.</button>'+
+  '</div></section>';
+  wireChoices(function(c){
+    if(c==="a"){deadEnd("d2","An empty place in class","<p>Omar stays. The day is like every other day: water, the tent, playing with Hassan. It feels right, and it feels safe.</p><p>But after a week, Omar’s place in class is given to another child. The days in Dadaab stay the same, year after year.</p>","voices","Listen to the three voices again");}
+    else if(c==="b"){deadEnd("d2","No room for two","<p>The brothers arrive together. The teacher is kind, but the room is full, just as Jeri said. Hassan cannot sit still for hours, and the lesson cannot start.</p><p>Omar walks home with Hassan before the first break. He is too embarrassed to come back.</p>","voices","Listen to the three voices again");}
+    else{
+      award("d2",(S.dead.d1>0||S.dead.d2>0)?"faint":"bright");
+      stage.innerHTML='<section class="panel real stack"><p class="eyebrow">What Omar really did</p><h2>He went, and it was hard</h2><p>In the novel, Omar worries about this for a long time. He feels he is supposed to look after Hassan, not leave him. In the end Fatuma promises to take care of Hassan, and Omar starts school.</p><button class="btn" type="button" id="n">Finish the chapter</button></section>';
+      $("#n").addEventListener("click",function(){go("end");});
+      window.scrollTo(0,0);
+    }
+  });
+};
+
+SCENES.end=function(){
+  endScreen({list:C1,deadKeys:["d1","d2"],eyebrow:"Chapter 1 complete",title:"The first stars over Block A2",label:"Chapter 1",
+    reflect:"",nextScene:"b_intro",
+    next:'<section class="panel stack"><h3>Next: Chapter 2 · School</h3><p class="muted">Omar loves school. But at home there is more and more work to do.</p><button class="btn" type="button" id="nextch">Start chapter 2</button></section>'});
+};
+
+/* ---------- chapter 2 ---------- */
+SCENES.b_intro=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Chapter 2</p><h2>School</h2>'+
+  '<figure class="fig"><img src="img/dadaab-school.jpg" alt="Photo: a teacher stands next to a blackboard under a tree; many children sit on the ground in front of him"><figcaption>An outdoor school in Dadaab, photographed before 2004. Photo: US government, public domain, via Wikimedia Commons</figcaption></figure>'+
+  '<p class="lead">Some years later. Omar is in his last year at primary school.</p>'+
+  '<p>He has learned to read, to write and to speak English. School is the best part of his day. But the days are long: water before sunrise, lessons until the afternoon, then more work at home.</p>'+
+  '<div class="talk">'+say("Omar’s teacher","T",COL.teacher,"Good morning, final year! This year you are supposed to work harder than ever. Let’s start with the rules.")+'</div>'+
+  '<button class="btn" type="button" id="n">Go to the lesson</button></section>';
+  $("#n").addEventListener("click",function(){go("b_rules");});
+};
+var GEO=[
+ ["Dadaab is in the east of ",".",["Somalia","Kenya","Ethiopia"],"Kenya"],
+ ["The camps are very close to the border with ",".",["Somalia","Ethiopia","the Indian Ocean"],"Somalia"],
+ ["The orange arrow shows the way of many refugees: ",".",["from Kenya to Somalia","from Ethiopia to Kenya","from Somalia to Kenya"],"from Somalia to Kenya"],
+ ["From Berlin to Dadaab it is about "," kilometres.",["635","6,350","63,500"],"6,350"]
+];
+SCENES.b_geo=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">First lesson · Geography</p><h2>Where are we?</h2><p>The teacher hangs a map on the wall. Omar has lived here almost all his life, but he has never seen his home from above. Read the map and complete the sentences.</p>'+
+  '<figure class="fig"><img src="img/map.png" alt="Map of Kenya, Somalia and Ethiopia. Dadaab is marked in the east of Kenya, next to the Somali border. An orange arrow points from Somalia to Dadaab. A small map shows a line from Berlin to Dadaab, about 6,350 kilometres."><figcaption>The teacher’s map</figcaption></figure></section>'+
+  '<section class="panel task">'+selHTML(GEO,"geo")+'<button class="btn" type="button" id="check">Check our answers</button><p id="res" class="fb"></p></section>';
+  $("#check").addEventListener("click",function(){
+    var wrong=0;GEO.forEach(function(x,i){var el=$("#geo"+i),ok=el.value===x[3];el.className=ok?"ok":"no";if(!ok){wrong++;}});
+    if(wrong===0){$("#res").textContent="";var b=$("#check"),nb=b.cloneNode(true);nb.textContent="Correct. On to the next lesson";b.parentNode.replaceChild(nb,b);nb.addEventListener("click",function(){go("b_rules");});}
+    else{$("#res").textContent="Look at the map again.";$("#res").style.color="var(--stop)";
+      stuck("b_geo",function(){GEO.forEach(function(x,i){var el=$("#geo"+i);el.value=x[3];el.className="ok";});},"b_rules");}
+  });
+};
+
+SCENES.b_rules=function(){
+  var h='<section class="stack"><p class="eyebrow">Star 1 · Language</p><h2>What are we supposed to do?</h2><p>Rules, advice, offers, things people say: in English, German “sollen” has many forms. Choose by meaning.</p></section>'+
+  '<section class="panel stack"><h3>“sollen” in English: choose by meaning</h3>'+
+  '<p class="rule"><b>should / ought to</b> · advice: it is a good idea. <i>You should rest. You ought to rest.</i></p>'+
+  '<p class="rule"><b>had better</b> · strong advice: do it, or there will be a problem. <i>You had better hurry, or you will be late.</i></p>'+
+  '<p class="rule"><b>be supposed to</b> · a rule, or what other people expect. <i>We are supposed to be on time.</i></p>'+
+  '<p class="rule"><b>be supposed to</b> · what people say about something. <i>The new teacher is supposed to be very strict.</i></p>'+
+  '<p class="rule"><b>Shall I …? / Shall we …?</b> · an offer or a suggestion. <i>Shall I help you?</i></p></section>'+
+  '<section class="panel task"><h3>Choose the form that fits</h3>';
+  GRAM.forEach(function(x,i){
+    h+='<p class="gline">'+(i+1)+'. '+x[0]+'<select id="g'+i+'" aria-label="Sentence '+(i+1)+'"><option value="">choose</option>'+x[2].map(function(o){return '<option>'+o+'</option>';}).join("")+'</select>'+x[1]+'</p>';
+  });
+  h+='<button class="btn" type="button" id="check">Check our sentences</button><p id="res" class="fb"></p></section>';
+  stage.innerHTML=h;
+  $("#check").addEventListener("click",function(){
+    var wrong=0;
+    GRAM.forEach(function(x,i){var s=$("#g"+i),ok=s.value===x[3];s.className=ok?"ok":"no";if(!ok){wrong++;}});
+    if(S.first.b_gram===undefined){S.first.b_gram=wrong;save();}
+    if(wrong===0){
+      award("b_gram",S.first.b_gram<=1?"bright":"faint");$("#res").textContent="";
+      var b=$("#check"),nb=b.cloneNode(true);nb.textContent="Another star. Go on";b.parentNode.replaceChild(nb,b);
+      nb.addEventListener("click",function(){go("b_voices");});
+    }else{$("#res").textContent=wrong+" sentence"+(wrong>1?"s are":" is")+" not right yet. Is it advice, a rule, something people say, or an offer? Check the form too.";$("#res").style.color="var(--stop)";
+      stuck("b_gram",function(){GRAM.forEach(function(x,i){var el=$("#g"+i);el.value=x[3];el.className="ok";});},"b_voices");}
+  });
+};
+
+SCENES.b_voices=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Three weeks before the exam</p><h2>Monday and Wednesday</h2>'+
+  '<p>The final exam decides who can go on to middle school. Omar wants to pass more than anything. Then three people speak to him on the same day.</p>'+
+  '<div class="talk">'+
+  say("Omar’s teacher","T",COL.teacher,"Everyone in the final year ought to come to my extra lessons on Monday and Wednesday afternoons. Without them the exam will be very hard.")+
+  say("Fatuma","F",COL.fatuma,"On Mondays and Wednesdays you are supposed to collect firewood with me, Omar. I cannot carry it alone, and without wood I cannot cook.",true)+
+  say("Jeri","J",COL.jeri,"Shall I ask my family? We could collect wood with Fatuma on those days. Then you help us on Saturdays. But you had better talk to Fatuma first.")+
+  '</div><button class="btn" type="button" id="n">Decide with Omar</button></section>';
+  $("#n").addEventListener("click",function(){go("b_d2");});
+};
+
+SCENES.b_d2=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Star 2 · Decision</p><h2>Extra lessons or firewood?</h2>'+
+  '<p><b>What should Omar do?</b></p>'+
+  '<div class="choices">'+
+  '<button class="choice" type="button" data-c="a">Go to the extra lessons and say nothing to Fatuma. The exam is more important than firewood.</button>'+
+  '<button class="choice" type="button" data-c="b">Talk to Fatuma about Jeri’s offer and find a plan together.</button>'+
+  '<button class="choice" type="button" data-c="c">Tell the teacher that he cannot come. Fatuma has done so much for him.</button>'+
+  '</div></section>';
+  wireChoices(function(c){
+    if(c==="a"){deadEnd("b_d2","No fire tonight","<p>On Monday Fatuma waits for Omar, and then she goes alone. She comes back with half the wood, and in the evening there is no hot food for Hassan.</p><p>Fatuma is not angry, only sad. Omar feels so guilty that he stops going to the extra lessons. Three weeks later the exam is too hard for him.</p>","b_voices","Listen to the three voices again");}
+    else if(c==="c"){deadEnd("b_d2","A closed door","<p>Omar collects firewood every Monday and Wednesday, and Fatuma is grateful. He studies alone at night, but there are things in the exam that only the extra lessons explained.</p><p>He does not pass, and the door to middle school closes.</p>","b_voices","Listen to the three voices again");}
+    else{
+      award("b_d2",S.dead.b_d2>0?"faint":"bright");
+      stage.innerHTML='<section class="panel real stack"><p class="eyebrow">What we know from the novel</p><h2>Nobody does it alone</h2><p>In the novel, Omar keeps going to school even when it is very hard, and Fatuma supports him. He does not have to choose between his family and his future, because other people help him to carry both.</p><button class="btn" type="button" id="n">One more thing to do</button></section>';
+      $("#n").addEventListener("click",function(){go("b_write");});
+      window.scrollTo(0,0);
+    }
+  });
+};
+
+SCENES.b_write=function(){
+  var forms=[{l:"should",g:"s",re:/\bshould(n[’']t)?\b/gi},{l:"ought to",g:"s",re:/\bought (not )?to\b/gi},{l:"had better",g:"s",re:/\b(had|[a-z]+[’']d) better\b/gi},{l:"supposed to",g:"s",re:/\bsupposed to\b/gi}];
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Star 3 · Writing</p><h2>A note for Amina</h2>'+
+  '<p>After the exam, Omar’s teacher reads out a letter from a girl in Kakuma, another refugee camp in Kenya.</p></section>'+AMINA+
+  '<section class="stack"><p><b>Write Omar’s answer to Amina.</b> Give her advice and some hope in two or three sentences (20 to 35 words). Use at least two “sollen” forms from the list.</p></section>'+
+  '<section class="panel task"><div class="bank" id="marks">'+forms.map(function(f){return '<span class="chip plain">'+f.l+'</span>';}).join("")+'</div>'+
+  '<label for="nt"><b>Omar’s note</b></label><textarea id="nt" placeholder="Dear Amina, …"></textarea>'+
+  '<p class="fb" id="count"></p><button class="btn" type="button" id="done" disabled>Light the last star</button></section>';
+  writer({id:"nt",min:20,max:35,needG:{s:2},labels:{s:"“sollen” forms"},key:"note",star:"b_write",next:"b_end",words:forms});
+};
+
+SCENES.b_end=function(){
+  endScreen({list:C2,deadKeys:["b_d2"],eyebrow:"Chapter 2 complete",title:"More stars in the sky",label:"Chapter 2",
+    reflect:"",
+    text:S.note,textLabel:"Omar’s note to Amina",nextScene:"c_intro",
+    next:'<section class="panel stack"><h3>Next: Chapter 3 · The interview</h3><p class="muted">One day a list of names hangs at the UN office.</p><button class="btn" type="button" id="nextch">Start chapter 3</button></section>'});
+};
+
+/* ======================= CHAPTER 3 ======================= */
+var LEAFLET='<div class="paper form">'+
+ '<h3>Your resettlement interview<br>Information for families</h3>'+
+ '<p class="by">An information sheet written for this game.</p>'+
+ '<div class="n"><b>1</b><p><b>Who must come.</b> Every person on your case must come, including small children and family members who cannot speak for themselves. If one person is missing, the interview cannot take place, and a new date may take many months.</p></div>'+
+ '<div class="n"><b>2</b><p><b>During the interview.</b> An officer will ask you about your family and why you fled. An '+g("interpreter","a person who translates what people say")+' will be there if you wish. If you do not remember something, say so. Your answers will be compared with what was written down when you first came to the camp. Invented statements can close your case.</p></div>'+
+ '<div class="n"><b>3</b><p><b>Cost.</b> The interview is free. Nobody can sell you a place or move your name up the list. If someone asks you for money, do not pay.</p></div>'+
+ '<div class="n"><b>4</b><p><b>Afterwards.</b> An interview is not a promise. A decision can take months or years.</p></div>'+
+ '</div>';
+
+var Q3=[
+ {id:"c1",type:"mc",q:"Hassan cannot speak for himself. What does the sheet say about people like him?",opts:[["a","They can stay at home if another family member speaks for them."],["b","They have to come to the interview like everybody else on the case."],["c","They get their own interview on a later day."]],ans:"b",hint:"Read section 1 again. Who is included?"},
+ {id:"c6",type:"mc",q:"How can the office notice that a story has been changed?",opts:[["a","It asks the neighbours in the block."],["b","It compares the answers with what was recorded when the person arrived."],["c","It repeats the interview one week later."]],ans:"b",hint:"Look for the word “compared” in section 2."},
+ {id:"c9",type:"mc",q:"What does “An interview is not a promise” mean?",opts:[["a","Being interviewed does not mean that you will be resettled."],["b","The office may cancel the interview at any time."],["c","The officer is not allowed to promise to keep your story secret."]],ans:"a",hint:"Read the sentence that follows it in section 4."}
+];
+
+SCENES.c_intro=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Chapter 3</p><h2>The interview</h2>'+art("office")+
+  '<p class="lead">Every week a new list hangs outside the UN office.</p>'+
+  '<p>It names the people invited to a resettlement interview, the first step towards a new life in another country. Omar and Jeri always read it together.</p>'+
+  '<p>Today it is different. <i>Omar Mohamed. Hassan Mohamed.</i> A few lines further down is Nimo’s name, too. Omar reads the list again, looking for one more name. Jeri’s name is not there.</p>'+
+  '<p>Jeri stares at the paper for a long time. Then he turns his back on Omar and walks away. The next day in class, he sits somewhere else.</p>'+
+  '<div class="talk">'+say("Omar","O",COL.omar,"I should be absolutely thrilled. Instead I feel guilty. Why me, and not Jeri? And what am I supposed to say in that interview?",true,true)+'</div>'+
+  '<p>With the invitation, Omar gets an information sheet. He reads it very carefully. So should you.</p>'+
+  '<button class="btn" type="button" id="n">Read the information sheet</button></section>';
+  $("#n").addEventListener("click",function(){go("c_read");});
+};
+
+SCENES.c_read=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Star 1 · Reading</p><h2>Before the interview</h2><p>Read the information sheet. It is written in official language, so read slowly. You will need it again for Omar’s decisions.</p></section>'+LEAFLET+
+  '<section class="panel task"><h3>Check what you understood</h3>'+quizHTML(Q3)+
+  '<button class="btn" type="button" id="check">Check our answers</button><p id="res" class="fb"></p></section>';
+  quizWire(Q3,"c_read",1,"c_d1","A star is yours. Go on");
+};
+
+SCENES.c_d1=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Star 2 · Decision</p><h2>Before they call his name</h2>'+
+  '<p>The crowd is loud, and Hassan hates loud places. He is holding his hands over his ears. Fatuma has gone to find some water for him. Then a man in a clean shirt steps close to Omar.</p>'+
+  '<div class="talk">'+say("The man in the clean shirt","?","#c9d1f5","Your brother is not well, I can see that. Leave him at home. And listen: for 5,000 shillings I can move your name to the top of the list. I know people inside.")+'</div>'+
+  '<div class="facts"><div class="fact"><b>5,000</b>shillings: everything Fatuma has saved</div><div class="fact"><b>20 min</b>until Omar’s name is called</div><div class="fact"><b>10 min</b>to walk Hassan home</div></div>'+
+  '<p><b>What should Omar do? Think about the information sheet.</b></p>'+
+  '<div class="choices">'+
+  '<button class="choice" type="button" data-c="a">Take Hassan home quickly. Omar can answer all the questions for both of them.</button>'+
+  '<button class="choice" type="button" data-c="b">Run home, get Fatuma’s savings and pay the man. A chance like this will not come again.</button>'+
+  '<button class="choice" type="button" data-c="c">Stay in the queue with Hassan, hold his hand and tell the man no.</button>'+
+  '</div></section>';
+  wireChoices(function(c){
+    if(c==="a"){deadEnd("c_d1","One person is missing","<p>Omar is back just in time. The man at the desk looks at the file, then at the empty chair next to him. “Two people are registered on this case,” he says. “I am sorry. I cannot start without your brother.”</p><p>Omar gets a new date: in eleven months. A lot can change in eleven months. For now, his path ends at the office door.</p>","c_reread","Go back to the information sheet");}
+    else if(c==="b"){deadEnd("c_d1","The money is gone","<p>The man counts the notes, smiles and says: “Wait here.” He never comes back. Omar searches the whole market for him.</p><p>When he returns to the office, his name was called an hour ago. Fatuma’s savings are gone, and so is the interview.</p>","c_reread","Go back to the information sheet");}
+    else{
+      award("c_d1",S.dead.c_d1>0?"faint":"bright");
+      stage.innerHTML='<section class="panel real stack"><p class="eyebrow">Good decision</p><h2>Two brothers, one case</h2><p>Everybody on the case has to be there, and nobody can sell a place on the list. So Omar stays. He hums quietly for Hassan. Fatuma comes back just in time, and a voice calls: “Omar Mohamed and Hassan Mohamed!”</p><p>The man in the clean shirt has already found somebody else to talk to.</p><button class="btn" type="button" id="n">Go into the office</button></section>';
+      $("#n").addEventListener("click",function(){go("c_voices");});
+      window.scrollTo(0,0);
+    }
+  });
+};
+
+SCENES.c_reread=function(){
+  var q=[{id:"r3",type:"mc",q:"Which two things does the information sheet make clear?",opts:[["a","Omar may speak for Hassan, and paying is risky."],["b","Hassan has to be there, and nobody can sell a place on the list."],["c","Hassan may stay at home, and places cost nothing."]],ans:"b",hint:"Read sections 1 and 3 again."}];
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Look again</p><h2>Back to the information sheet</h2><p>Read sections 1 and 3 again.</p></section>'+LEAFLET+
+  '<section class="panel task">'+quizHTML(q)+'<button class="btn" type="button" id="check">Check</button><p id="res" class="fb"></p></section>';
+  $("#check").addEventListener("click",function(){
+    var ok=picked("r3")==="b",f=$("#r3");f.className=ok?"ok":"no";$(".fb",f).textContent=ok?"Correct.":q[0].hint;
+    if(ok){setTimeout(function(){go("c_d1");},700);}
+  });
+};
+
+SCENES.c_voices=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">In the office</p><h2>“Tell me what happened”</h2>'+
+  '<p>Two men conduct the interview. Neither of them seems able to smile. An interpreter sits with them, so Omar can answer in Somali, his mother tongue. Fatuma sits next to the boys while the questions come, one after another: Omar’s father, the day they fled, the long walk to Kenya, his mother’s whereabouts.</p>'+
+  '<p>Omar was four when it all happened. Three voices are in his head.</p>'+
+  '<div class="talk">'+
+  say("A woman in the queue, an hour ago","W",COL.fatuma,"The saddest stories are supposed to get the visas. You had better say that you saw your mother die.")+
+  say("Fatuma, last night","F",COL.fatuma,"You ought to tell them what you remember, Omar. And when you don’t know something, say that you don’t know.",true)+
+  say("The voice in Omar’s head","O",COL.omar,"I am supposed to tell a stranger about the worst day of my life. Shall I just say as little as I can?",false,true)+
+  '</div><button class="btn" type="button" id="n">Decide with Omar</button></section>';
+  $("#n").addEventListener("click",function(){go("c_d2");});
+};
+SCENES.c_d2=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Star 3 · Decision</p><h2>What does Omar say?</h2>'+
+  '<p>The first man looks at his watch, his pen above the paper.</p><p><b>What should Omar do?</b></p>'+
+  '<div class="choices">'+
+  '<button class="choice" type="button" data-c="a">Make the story sadder and say that he saw his mother die. It might help, and nobody can check it.</button>'+
+  '<button class="choice" type="button" data-c="b">Answer with “yes”, “no” and “I don’t know”. Talking about that day hurts too much.</button>'+
+  '<button class="choice" type="button" data-c="c">Tell the men everything he remembers, and say honestly that he does not know where his mother is.</button>'+
+  '</div></section>';
+  wireChoices(function(c){
+    if(c==="a"){deadEnd("c_d2","The story does not match","<p>The man turns back a few pages in the file. “When you arrived in Dadaab,” he says slowly, “the neighbour who brought you said that your mother was missing. Not dead.”</p><p>Omar’s face is burning. An invented statement is enough to close a case. His name will not be on the next list.</p>","c_voices","Listen to the three voices again");}
+    else if(c==="b"){deadEnd("c_d2","An almost empty page","<p>The man asks again, more loudly. Omar looks at the floor. After half an hour there are only a few lines on his paper.</p><p>“I cannot send a case without a story,” he says. The file stays incomplete, and Omar’s name is not on the next list.</p>","c_voices","Listen to the three voices again");}
+    else{
+      award("c_d2",S.dead.c_d2>0?"faint":"bright");
+      stage.innerHTML='<section class="panel real stack"><p class="eyebrow">What Omar really did</p><h2>He told the truth</h2><p>In the novel, two unfriendly men who never seem to smile ask Omar question after question: about losing his father, the long walk to Kenya, his mother. It is too much for him, until Fatuma asks the first man to give Omar a break. Outside, everyone is crying: they all had to live through the worst days of their lives again.</p><button class="btn" type="button" id="n">Finish the chapter</button></section>';
+      $("#n").addEventListener("click",function(){go("c_end");});
+      window.scrollTo(0,0);
+    }
+  });
+};
+
+SCENES.c_end=function(){
+  endScreen({list:C3,deadKeys:["c_d1","c_d2"],eyebrow:"Chapter 3 complete",title:"The sky is filling up",label:"Chapter 3",
+    reflect:"",nextScene:"d_intro",
+    next:'<section class="panel stack"><h3>Next: Chapter 4 · Waiting</h3><p class="muted">Now nothing happens, for a very long time.</p><button class="btn" type="button" id="nextch">Start chapter 4</button></section>'});
+};
+
+
+/* ======================= BONUS: SHOOTING STARS ======================= */
+SCENES.x_intro=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Bonus chapter</p><h2>Shooting stars</h2>'+art("shoot")+
+  '<p class="lead">Your sky is complete. But over Dadaab, some stars are still moving.</p>'+
+  '<p>Many years after Omar left, Refugee Strong sends lamps, books and pencils to students in Dadaab, the students Omar once was. One of them is Sahra, sixteen, in her last year at school. (Sahra is invented for this game.)</p>'+
+  '<p>Sahra has written a post for the Refugee Strong website and asks for help before it goes online. Shooting stars are harder to catch than normal stars: these three tasks are a real challenge.</p>'+
+  '<div class="talk">'+say("Sahra","S","#7fcdc4","My English teacher says my text has some mistakes, but not where. Can you find them? Careful: not every sentence is wrong.")+'</div>'+
+  '<button class="btn" type="button" id="n">Hunt for mistakes</button></section>';
+  $("#n").addEventListener("click",function(){go("x_hunt");});
+};
+var HUNT=[
+ {p:["Last year","I was","absolutely terrified","before","my first exam."],err:-1,why:"This sentence is correct: absolutely + strong adjective."},
+ {p:["My teacher said","I","should have went","to the library","more often."],err:2,fix:["should have gone"],why:"should have + past participle: go, went, gone."},
+ {p:["When the lamps arrived,","we","were","very thrilled","and danced."],err:3,fix:["absolutely thrilled","really thrilled","totally thrilled","so thrilled","thrilled"],why:"thrilled is a strong adjective: absolutely or really, not very."},
+ {p:["I","am supposed to","help my mother","in the morning,","so I am often late."],err:-1,why:"This sentence is correct: be supposed to = sollen (a duty)."},
+ {p:["If the lamps","hadn’t come,","I","would fail","my exams."],err:3,fix:["would have failed","wouldve failed","would probably have failed","might have failed"],why:"If + had + past participle, then would have + past participle."},
+ {p:["Shall I","tell you","what happened","next?"],err:-1,why:"This sentence is correct: Shall I …? is an offer."},
+ {p:["You","had better to study","at night,","when it is","quiet."],err:1,fix:["had better study","d better study","should study","ought to study"],why:"had better + infinitive without to."},
+ {p:["Yesterday","my cousin","ought to tell","me about the exam,","but she forgot."],err:2,fix:["ought to have told","should have told"],why:"Advice about the past: ought to have + past participle."}
+];
+SCENES.x_hunt=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Bonus star 1 · Language detective</p><h2>Sahra’s first draft</h2>'+
+  '<p>Five sentences have one mistake each, three are correct. In each sentence, tap the part that is wrong and type the correct form. If a sentence is correct, tap <b>No mistake</b>.</p></section>'+
+  '<section class="panel task"><ol class="hunt">'+HUNT.map(function(h,i){
+    return '<li id="h'+i+'"><div class="parts">'+h.p.map(function(t,j){return '<button type="button" class="part" data-i="'+i+'" data-j="'+j+'">'+t+'</button>';}).join("")+
+    '<button type="button" class="part nomis" data-i="'+i+'" data-j="-1">No mistake</button></div>'+
+    '<div class="fixrow" hidden><label>Correct form: <input type="text" class="short" id="hx'+i+'" autocomplete="off"></label></div><p class="fb"></p></li>';}).join("")+
+  '</ol><button class="btn" type="button" id="check">Check our corrections</button><p id="res" class="fb"></p></section>';
+  var pick={};
+  $all(".part",stage).forEach(function(b){b.addEventListener("click",function(){
+    var i=+b.getAttribute("data-i"),j=+b.getAttribute("data-j");pick[i]=j;
+    $all('.part[data-i="'+i+'"]',stage).forEach(function(x){x.classList.toggle("on",x===b);});
+    var row=$("#h"+i+" .fixrow");row.hidden=j<0;if(j>=0){var inp=$("#hx"+i);if(!inp.value){inp.value=HUNT[i].p[j];}try{inp.focus();}catch(e){}}
+  });});
+  function nrm(t){return norm(t).replace(/[’']/g,"").replace(/\s+/g," ").trim();}
+  $("#check").addEventListener("click",function(){
+    var wrong=0;
+    HUNT.forEach(function(h,i){
+      var j=pick[i],ok=false,li=$("#h"+i),fb=$(".fb",li);
+      if(j===undefined){ok=false;fb.textContent="Decide: which part is wrong, or is the sentence correct?";}
+      else if(h.err<0){ok=j<0;fb.textContent=ok?"Correct, no mistake here.":"This sentence has no mistake.";}
+      else if(j!==h.err){ok=false;fb.textContent=j<0?"There is a mistake in this sentence.":"The mistake is in another part of the sentence.";}
+      else{var v=nrm($("#hx"+i).value);ok=h.fix.some(function(f){return nrm(f)===v;});fb.textContent=ok?"Correct. "+h.why:"Right place, but the correction is not right yet.";}
+      li.className=ok?"ok":"no";if(!ok){wrong++;}
+    });
+    if(S.first.x_hunt===undefined){S.first.x_hunt=wrong;save();}
+    if(wrong===0){award("x_hunt",S.first.x_hunt<=2?"bright":"faint");$("#res").textContent="";
+      var b=$("#check"),nb=b.cloneNode(true);nb.textContent="Sahra’s text is ready. Read it";b.parentNode.replaceChild(nb,b);nb.addEventListener("click",function(){go("x_read");});}
+    else{$("#res").textContent=wrong+" sentence"+(wrong>1?"s are":" is")+" not right yet.";$("#res").style.color="var(--stop)";
+      stuck("x_hunt",function(){HUNT.forEach(function(h,i){var li=$("#h"+i);li.className="ok";$(".fb",li).textContent=(h.err<0?"No mistake. ":"Correct form: "+h.fix[0]+". ")+h.why;});},"x_read");}
+  });
+};
+var SAHRA='<div class="paper"><p class="by">A blog post written for this game. Sahra is an invented student.</p><h3>One lamp, many hours</h3>'+
+ '<p>In Dadaab, the sun goes down at about half past six, and it does so on almost every day of the year. For most of my life, that was when my school day really ended. After dark, our block was so black that I could not even see my own hand, let alone a page of my maths book. The darkness was my enemy, and it always won.</p>'+
+ '<p>My mornings are full: I fetch water, I help my mother with my little sisters, and then I run to school. My brother Abdi always says I ought to sleep more. “You’re supposed to be a student, not a ghost,” he jokes. He is right, of course, but I would never tell him that.</p>'+
+ '<p>Last year, a box arrived at our school. Inside were small solar lamps, one for every student in the final class. Every morning I put mine on the roof of our shelter, like a little plant that needs the sun. At night it gives me three hours of light.</p>'+
+ '<p>My marks went up, but that is not the best part. Now my sisters sit next to me in the evening and copy the letters I write. Last week the youngest one read her first word out loud. She was absolutely thrilled, and so was I.</p>'+
+ '<p>Sometimes I think about the students who came before me, who had no lamps and still passed their exams. How did they do it? And what would you do with three extra hours every day?</p></div>';
+var QX=[
+ {id:"x1",type:"mc",q:"“The darkness was my enemy, and it always won.” What does Sahra mean?",opts:[["a","She was afraid of the dark when she was little."],["b","Before she had a lamp, the dark stopped her from studying in the evening."],["c","At night, she argued with the other students in her block."]],ans:"b",hint:"Read the sentences before it: what could she not see?"},
+ {id:"x2",type:"mc",q:"How does Sahra really feel about Abdi’s advice?",opts:[["a","She thinks it is silly and ignores it."],["b","She agrees with him, but she would not admit it."],["c","She is hurt because he calls her a ghost."]],ans:"b",hint:"Look at “He is right, of course, but …”."},
+ {id:"x3",type:"mc",q:"Why does Sahra compare her lamp to a little plant?",opts:[["a","Both need sunlight during the day."],["b","She keeps the lamp in a garden."],["c","The lamp is small and green."]],ans:"a",hint:"What does she do with the lamp every morning?"},
+ {id:"x4",type:"mc",q:"Which sentence shows best that the lamp changed more than Sahra’s marks?",opts:[["a","“At night it gives me three hours of light.”"],["b","“Now my sisters sit next to me in the evening and copy the letters I write.”"],["c","“My marks went up.”"]],ans:"b",hint:"Who else profits from the lamp?"},
+ {id:"x5",type:"mc",q:"Why does Sahra end her post with two questions?",opts:[["a","She wants the readers to think about their own lives and what they take for granted."],["b","She does not know the answers and needs help with her exams."],["c","She wants the readers to send her more lamps."]],ans:"a",hint:"Who is “you” in the last question?"},
+ {id:"x6",type:"mc",q:"What do Sahra and Omar in the novel have in common?",opts:[["a","Both live in the camp without any family."],["b","Both have to work and look after family members before they can study."],["c","Both are chosen for resettlement in the USA."]],ans:"b",hint:"Think of Omar’s mornings with Hassan and the water queue."}
+];
+SCENES.x_read=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Bonus star 2 · Reading between the lines</p><h2>One lamp, many hours</h2>'+
+  '<p>Here is Sahra’s finished post. The answers are not written in the text word for word: you have to read between the lines.</p></section>'+SAHRA+
+  '<section class="panel task"><h3>What does Sahra really say?</h3>'+quizHTML(QX)+
+  '<button class="btn" type="button" id="check">Check our answers</button><p id="res" class="fb"></p></section>';
+  quizWire(QX,"x_read",1,"x_write","A shooting star is yours. Go on");
+};
+SCENES.x_write=function(){
+  var ifc=[{l:"If I had …, I would have …",g:"i",re:/\bif\b[^.!?]*\b(had|[’']d)\s+\w+[^.!?]*\bwould(n[’']t| not)? have\b|\bwould(n[’']t| not)? have\b[^.!?]*\bif\b[^.!?]*\b(had|[’']d)\s+\w+/gi}];
+  var SH=["terrified","heartbroken","furious","thrilled","exhausted","delighted"];
+  var strong=SH.concat(["devastated","petrified","horrified","miserable","overjoyed","ecstatic","astonished","amazed","fascinated"]).map(function(f){return {l:f,g:"s",strong:true,hide:SH.indexOf(f)<0,re:new RegExp("\\b"+f+"\\b","i")};});
+  var all=ifc.concat(strong);
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Bonus star 3 · Writing</p><h2>The night after</h2>'+
+  '<p class="lead">This part is true: in 2017, Omar travelled to Kenya and saw his mother again, for the first time since he was four.</p>'+
+  '<p><b>Write Omar’s diary entry on the night after he met his mother: at least 70 words.</b> Think about</p>'+
+  '<ul><li>what he felt when he saw her for the first time,</li><li>how Hassan reacted,</li><li>what would have been different if they had found each other earlier,</li><li>what he hopes for now.</li></ul>'+
+  '<p>Use at least one if-clause about the past (<i>If we had …, we would have …</i>) and two different strong adjectives. Careful: <i>very</i> does not go with strong adjectives.</p></section>'+
+  '<section class="panel task"><p class="muted">Some strong adjectives (others count too):</p><div class="bank" id="marks">'+all.filter(function(f){return !f.hide;}).map(function(f){return '<span class="chip plain"'+(f.strong?' style="border-color:var(--star)"':'')+'>'+f.l+'</span>';}).join("")+'</div>'+
+  '<label for="dt"><b>Omar’s diary</b></label><textarea id="dt" style="min-height:240px" placeholder="Today I saw my mother again …"></textarea>'+
+  '<p class="fb" id="count"></p><button class="btn" type="button" id="done" disabled>Catch the last shooting star</button></section>';
+  writer({id:"dt",min:70,max:0,needG:{i:1},labels:{i:"if-clause about the past"},needStrong:2,forbid:[{re:/\bvery\s+(terrified|heartbroken|furious|thrilled|exhausted|delighted|devastated|petrified|horrified|miserable|overjoyed|ecstatic|astonished|amazed|fascinated)\b/i,label:"no “very” with a strong adjective"}],key:"diary",star:"x_write",next:"x_end",words:all});
+};
+SCENES.x_end=function(){
+  if(!S.done[5]){S.done[5]=1;save();}
+  endScreen({list:BON,final:false,deadKeys:[],eyebrow:"Bonus complete",title:"Shooting stars caught",label:"Bonus chapter",
+    hero:art("shoot"),reflect:"Read Omar’s diary entry aloud in your team. Which sentence do you like best, and why?",
+    text:S.diary||"",textLabel:"Omar’s diary",nextScene:"title",
+    next:badgeHTML()+'<section class="panel stack"><p class="muted">Show your teacher your sky, your badges and Omar’s diary.</p><button class="btn ghost" type="button" id="nextch">Back to the chapters</button></section>'});
+};
+
+/* ======================= CHAPTER 4 ======================= */
+function selTask(items,prefix,starId,allow,next,tip){
+  $("#check").addEventListener("click",function(){
+    var wrong=0;
+    items.forEach(function(x,i){var s=$("#"+prefix+i),ok=s.value===x[3];s.className=ok?"ok":"no";if(!ok){wrong++;}});
+    if(S.first[starId]===undefined){S.first[starId]=wrong;save();}
+    if(wrong===0){
+      award(starId,S.first[starId]<=allow?"bright":"faint");$("#res").textContent="";
+      var b=$("#check"),nb=b.cloneNode(true);nb.textContent="A star is yours. Go on";b.parentNode.replaceChild(nb,b);
+      nb.addEventListener("click",function(){go(next);});
+    }else{$("#res").textContent=wrong+" sentence"+(wrong>1?"s are":" is")+" not right yet. "+tip;$("#res").style.color="var(--stop)";
+      stuck(starId,function(){items.forEach(function(x,i){var el=$("#"+prefix+i);el.value=x[3];el.className="ok";});},next);}
+  });
+}
+function selHTML(items,prefix){
+  return items.map(function(x,i){return '<p class="gline">'+(i+1)+'. '+x[0]+'<select id="'+prefix+i+'" aria-label="Sentence '+(i+1)+'"><option value="">choose</option>'+x[2].map(function(o){return '<option>'+o+'</option>';}).join("")+'</select>'+x[1]+'</p>';}).join("");
+}
+
+var STORY={
+ n5:{step:1,eyebrow:"The night before the bus",title:"Saying goodbye",next:"d_cond",star:"d_story",deadKeys:["d_n5"],
+  html:art("bus")+'<p>Tomorrow at sunrise a bus will take Omar and Hassan away. Fatuma will not come with them. She told them weeks ago: she is too old for the long walk to the UN buildings, and because she is not related to the boys, she cannot be resettled with them. Omar had never thought about that. He cried in her lap.</p><p><b>What should Omar do on the last evening?</b></p>',
+  opts:[
+   {t:"Go to the office and say that he will not leave without Fatuma. She is his family.",dead:["Omar stays","<p>The officer is sorry, but the rules are clear: Fatuma is not on the case, and the seats on the plane cannot wait. Two other names move up the list.</p><p>“I did not raise you so that you would stay here for me,” says Fatuma. Omar and Hassan stay in Dadaab.</p>"]},
+   {t:"Spend the whole evening with Fatuma: eat together, remember, say thank you and promise to keep in touch.",head:"The longest night",res:"<p>They talk until the stars fade. At sunrise Fatuma walks them to the bus and holds both boys for a long time.</p><p>Omar promises to keep in touch. He means it.</p>"}
+  ]}
+};
+Object.keys(STORY).forEach(function(key){
+  var n=STORY[key],id="d_"+key;
+  SCENES[id]=function(){
+    stage.innerHTML='<section class="stack"><p class="eyebrow">'+n.eyebrow+'</p><h2>'+n.title+'</h2>'+tline(n.step)+n.html+'<div class="choices">'+
+      n.opts.map(function(o,i){return '<button class="choice" type="button" data-c="'+i+'">'+o.t+'</button>';}).join("")+'</div></section>';
+    wireChoices(function(c){
+      var o=n.opts[+c];
+      if(o.dead){deadEnd(id,o.dead[0],o.dead[1],id,"Go back and choose again");return;}
+      if(n.star){award(n.star,n.deadKeys.some(function(k){return S.dead[k]>0;})?"faint":"bright");}
+      stage.innerHTML='<section class="panel real stack"><p class="eyebrow">'+(n.star?"Star 2 · The story":"What happens next")+'</p><h2>'+o.head+'</h2>'+o.res+'<button class="btn" type="button" id="n">Go on</button></section>';
+      $("#n").addEventListener("click",function(){go(n.next);});
+      window.scrollTo(0,0);
+    });
+  };
+});
+
+var STRONG=["thrilled","furious","terrified","heartbroken"];
+var PAIRS=[
+ ["When my name was not on the list, I wasn’t just sad. I was absolutely ",".",STRONG,"heartbroken"],
+ ["When Hassan was missing for a whole night, I wasn’t just afraid. I was ",".",STRONG,"terrified"],
+ ["When I passed my exam, I wasn’t just happy. I was ","!",STRONG,"thrilled"],
+ ["Fatuma was "," happy when our goat Brownie was going to have babies.",["very","absolutely"],"very"],
+ ["Jeri was "," furious when somebody stole his football.",["very","absolutely"],"absolutely"]
+];
+SCENES.d_intro=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Chapter 4</p><h2>Waiting and goodbye</h2>'+
+  '<figure class="fig"><img src="img/dadaab-aerial.jpg" loading="lazy" alt="Photo from the air: hundreds of small houses and shelters with metal roofs between trees, divided by straight sandy roads"><figcaption>Ifo 2 camp in Dadaab from the air, October 2014. Photo: UN Photo / Evan Schneider, CC BY-NC-ND 2.0, via Flickr</figcaption></figure>'+
+  '<p class="lead">The interview is over. Now nothing happens, for years.</p>'+
+  '<p>Omar becomes anxious and angry. He takes it out on Jeri, on Nimo, even on Hassan, until he sees his friends’ problems again and says sorry. Then Nimo’s family is chosen for Canada. At her farewell, Omar and Jeri are friends again.</p>'+
+  '<button class="btn" type="button" id="n">Start waiting</button></section>';
+  $("#n").addEventListener("click",function(){go("d_pairs");});
+};
+SCENES.d_pairs=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Star 1 · Words for feelings</p><h2>Not just sad</h2><p>Waiting is full of feelings, and “very sad” is sometimes not enough. Help Omar find the strong word. In the last two sentences, choose <i>very</i> or <i>absolutely</i>.</p></section>'+
+  '<section class="panel task">'+selHTML(PAIRS,"p")+'<button class="btn" type="button" id="check">Check our sentences</button><p id="res" class="fb"></p></section>';
+  selTask(PAIRS,"p","d_pairs",1,"d_call","Remember: very + normal adjective, absolutely + strong adjective.");
+};
+SCENES.d_call=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Years after the interview</p><h2>The envelope</h2>'+tline(0)+
+  '<p>More interviews follow, more forms, more waiting. Then one day there is an envelope with Omar’s name on it.</p>'+
+  '<p>Omar’s hands are shaking. Inside are two words he has dreamed of for years: <i>United States</i>.</p>'+
+  '<button class="btn" type="button" id="n">The last evening in Dadaab</button></section>';
+  $("#n").addEventListener("click",function(){go("d_n5");});
+};
+var COND=[
+ ["When Omar’s name was on the list, Jeri changed his seat and stopped talking to him. Jeri "," Omar how he felt.",["should tell","should have to tell","should have told"],"should have told"],
+ ["A boy from Block C gave all his family’s money to the man in the clean shirt. He "," him.",["shouldn’t paid","wouldn’t pay","shouldn’t have paid"],"shouldn’t have paid"],
+ ["Fatuma: “You studied all night before your exam, Omar. You "," to bed earlier.”",["should have went","should have gone","should gone"],"should have gone"],
+ ["Fatuma, after the interview: “If you had invented a sadder story, the officer "," your case.”",["would close","would have closed","had closed"],"would have closed"],
+ ["And you? “If I "," Omar, I would have stayed with Fatuma all night too.”",["would have been","had been","have been"],"had been"]
+];
+SCENES.d_cond=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Star 3 · Language</p><h2>Looking back</h2><p>The bus is rolling through the red dust. Omar thinks about the last years. Some things went well. Some things he would do differently now.</p></section>'+
+  '<section class="panel stack"><h3>Talking about the past: what was the better idea?</h3>'+
+  '<p class="rule"><b>should have + past participle</b> · it was a good idea, but it did not happen. <i>He should have asked for help.</i></p>'+
+  '<p class="rule"><b>shouldn’t have + past participle</b> · it happened, but it was a bad idea. <i>She shouldn’t have left school.</i></p>'+
+  '<p class="rule"><b>I would have + past participle</b> · what I would have done in that situation. <i>I would have stayed.</i></p>'+
+  '<p class="rule"><b>If + had + past participle, … would have + past participle</b> · something that did not happen, and its result. <i>If he had left, he would have lost his place.</i></p></section>'+
+  '<section class="panel task">'+selHTML(COND,"k")+'<button class="btn" type="button" id="check">Check our sentences</button><p id="res" class="fb"></p></section>';
+  selTask(COND,"k","d_cond",1,"d_end","You need three words every time: should / shouldn’t / would + have + past participle.");
+};
+SCENES.d_end=function(){
+  endScreen({list:C4,deadKeys:["d_n5"],eyebrow:"Chapter 4 complete",title:"Almost there",label:"Chapter 4",
+    reflect:"Tell your team one sentence each: <b>“If I had been Omar, I would have …”</b>",nextScene:"e_intro",
+    next:'<section class="panel stack"><h3>Next: Chapter 5 · A new sky</h3><p class="muted">A poem, a bus and three airports.</p><button class="btn" type="button" id="nextch">Start chapter 5</button></section>'});
+};
+
+/* ======================= CHAPTER 5 ======================= */
+var SIGNS=["Arrivals","Departures","Passport control","Boarding pass","Gate","Baggage claim","Connecting flights","Delayed"];
+var SIGNQ=[
+ ["The brothers enter the airport in Nairobi. Their plane leaves in three hours, so they follow the sign: ","",SIGNS,"Departures"],
+ ["A woman at a desk gives Omar a card with his name, his seat and “B14” on it. This card is his: ","",SIGNS,"Boarding pass"],
+ ["B14 is not a seat. It is the door that leads to the plane, the: ","",SIGNS,"Gate"],
+ ["Next to one flight on the screen there is a word that means “later than planned”: ","",SIGNS,"Delayed"]
+];
+SCENES.e_intro=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Chapter 5</p><h2>A new sky</h2>'+
+  '<p class="lead">The morning of departure. Half of Block A2 has come to say goodbye.</p>'+
+  '<p>Fatuma holds Hassan’s hand until the very last moment. Jeri tries to make a joke, and it does not work. Then Maryam steps forward and puts a folded sheet of paper into Omar’s hand: a poem she has written for him.</p>'+
+  art("poem")+
+  '<div class="poem"><h3>Maryam’s poem, in a few words</h3><p>Maryam compares refugees to the stars: not one lonely star, but millions, and each of them carries its own story. To someone who does not know how to look, the sky is just chaos. But the stars form pictures. Her message to Omar: shine your light, and tell your story.</p><p class="by">Read the whole poem in the book.</p></div>'+
+  '<p>Then the bus comes. Omar looks back until Fatuma is only a small dot in the red dust.</p>'+
+  '<button class="btn" type="button" id="n">Ride to the airport</button></section>';
+  $("#n").addEventListener("click",function(){go("e_airport");});
+};
+SCENES.e_airport=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Nairobi</p><h2>Glass, light and noise</h2>'+art("plane")+
+  '<p class="lead">Nairobi airport. Omar is nineteen, and he has never been inside a building this big.</p>'+
+  '<p>He is carrying one bag and a plastic folder with all their documents. Hassan is holding on to his sleeve.</p>'+
+  '<div class="talk">'+say("The woman from the resettlement office","R",COL.teacher,"This is where I leave you. Follow the signs. You will change planes twice. You are supposed to show your documents every time somebody asks. You can do this, Omar.")+'</div>'+
+  '<button class="btn" type="button" id="n">Walk into the airport</button></section>';
+  $("#n").addEventListener("click",function(){go("e_signs");});
+};
+SCENES.e_signs=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Star 1 · Reading signs</p><h2>A forest of signs</h2><p>Nobody has ever explained an airport to Omar. Help him to read it. Choose the right sign or word for each situation.</p><div class="signs" aria-hidden="true">'+SIGNS.map(function(x){return '<span>'+x+'</span>';}).join("")+'</div></section>'+
+  '<section class="panel task">'+selHTML(SIGNQ,"s")+'<button class="btn" type="button" id="check">Check our answers</button><p id="res" class="fb"></p></section>';
+  selTask(SIGNQ,"s","e_signs",1,"e_d1","Read the situation again: where are they, and what do they need?");
+};
+SCENES.e_d1=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Star 2 · Decision</p><h2>The big screen</h2>'+
+  '<p>Second airport, somewhere in Europe. It is 9:55. Omar looks at his boarding pass, then at the huge screen above his head.</p>'+
+  '<div class="paper form" style="border-top-color:var(--dust)"><h3>Boarding pass</h3><p><b>MOHAMED / OMAR</b><br>Flight SK 417 to New York · Seat 34A<br>Gate <b>B14</b> · Boarding 10:10</p></div>'+
+  '<div class="fids" role="table" aria-label="Departures screen"><div class="fr fh" role="row"><span>Time</span><span>To</span><span>Flight</span><span>Gate</span><span>Remark</span></div>'+
+  '<div class="fr" role="row"><span>10:05</span><span>London</span><span>BW 220</span><span>B12</span><span>Boarding</span></div>'+
+  '<div class="fr" role="row"><span>10:40</span><span>New York</span><span>SK 417</span><span>C3</span><span>Gate changed</span></div>'+
+  '<div class="fr" role="row"><span>10:45</span><span>Cairo</span><span>NA 081</span><span>B14</span><span>On time</span></div>'+
+  '<div class="fr" role="row"><span>11:20</span><span>Toronto</span><span>SK 502</span><span>A7</span><span>Delayed 12:05</span></div></div>'+
+  '<p><b>Where should the brothers go?</b></p>'+
+  '<div class="choices">'+
+  '<button class="choice" type="button" data-c="a">To gate B14. It is printed on the boarding pass, so it must be right.</button>'+
+  '<button class="choice" type="button" data-c="b">Nowhere yet. The screen says “Delayed 12:05”, so there is plenty of time to rest.</button>'+
+  '<button class="choice" type="button" data-c="c">To gate C3. The screen is newer than the boarding pass.</button>'+
+  '</div></section>';
+  wireChoices(function(c){
+    if(c==="a"){deadEnd("e_d1","The wrong door","<p>At B14 a long queue is waiting. Omar and Hassan join it. When Omar finally shows his boarding pass, the man shakes his head: “This plane goes to Cairo.”</p><p>They run. When they reach C3, the glass door is closed and the plane to New York is rolling away.</p>","e_d1","Look at the screen again");}
+    else if(c==="b"){deadEnd("e_d1","The wrong line","<p>The brothers sit down. Hassan falls asleep on Omar’s shoulder. At 11:00 Omar reads the screen again, slowly this time, with his finger.</p><p>“Delayed” is the flight to Toronto. The plane to New York left twenty minutes ago.</p>","e_d1","Look at the screen again");}
+    else{
+      award("e_d1",S.dead.e_d1>0?"faint":"bright");
+      stage.innerHTML='<section class="panel real stack"><p class="eyebrow">Good decision</p><h2>Gate C3</h2><p>A boarding pass is printed hours before the flight. The screen shows what is true now. Omar finds his flight number, reads along the line and sees: gate changed.</p><p>At 10:20 the brothers are sitting in seats 34A and 34B. Hassan presses his face against the window.</p><button class="btn" type="button" id="n">Take off</button></section>';
+      $("#n").addEventListener("click",function(){go("e_plane");});
+      window.scrollTo(0,0);
+    }
+  });
+};
+SCENES.e_arrive=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">January 2009</p><h2>Tucson, Arizona</h2>'+art("tucson")+
+  '<p class="lead">This part is true.</p>'+
+  '<p>The real Omar and Hassan reached the United States in January 2009. Their first home was a one-bedroom flat in Tucson, a city in the desert of Arizona.</p>'+
+  '<p>What Omar found strangest was the silence. In Dadaab there were people everywhere, all day long. In Tucson the streets were empty, and that made him feel uneasy.</p>'+
+  '<div class="talk">'+say("Omar","O",COL.omar,"Everything here works. Water comes out of the wall. But nobody walks past our door. Hassan stands at the window all day.",true,true)+'</div>'+
+  '<p class="lead">This part is true, too.</p>'+
+  '<p>Years later, the real Omar Mohamed got a job helping refugee families to start their new lives in the United States. He knew exactly how it feels to arrive.</p>'+
+  '<button class="btn" type="button" id="n">Years later</button></section>';
+  $("#n").addEventListener("click",function(){go("e_letter");});
+};
+SCENES.e_plane=function(){
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Somewhere above the clouds</p><h2>Between two skies</h2>'+art("plane")+
+  '<p>The plane climbs into the night. Hassan has fallen asleep against the window. Omar holds Maryam’s poem in his hand and looks out at the stars.</p>'+
+  '<p>He thinks of Fatuma, alone in front of the tent. Of Jeri’s bad joke. Of the school under the tree and the long years of waiting.</p>'+
+  '<div class="talk">'+say("Omar","O",COL.omar,"I don’t know what America will be like. I only hope that Hassan and I will find our way there.",true,true)+'</div>'+
+  '<button class="btn" type="button" id="n">Years later</button></section>';
+  $("#n").addEventListener("click",function(){go("e_letter");});
+};
+SCENES.e_letter=function(){
+  var now=[{l:"should",g:"a",re:/\bshould(n[’']t)?(?! (not )?have)\b/gi},{l:"ought to",g:"a",re:/\bought (not )?to(?! have)\b/gi},{l:"had better",g:"a",re:/\b(had|[a-z]+[’']d) better\b/gi}];
+  var past=[{l:"should have",g:"p",re:/\bshould(n[’']t| not)? have\b/gi},{l:"ought to have",g:"p",re:/\bought (not )?to have\b/gi}];
+  var SHOWF=["scared","nervous","lonely","confused","guilty","hopeful"],SHOWS=["terrified","heartbroken","furious","thrilled"];
+  var feel=SHOWF.concat(["sad","afraid","frightened","worried","anxious","angry","upset","unhappy","happy","glad","proud","excited","grateful","thankful","relieved","safe","homesick","helpless","desperate","ashamed","embarrassed","shy","disappointed","surprised","shocked","jealous","calm","curious","hurt","alone","lost","hopeless","sorry","bored","stressed","insecure","uncomfortable"]).map(function(f){return {l:f,g:"f",hide:SHOWF.indexOf(f)<0,re:new RegExp("\\b"+f+"\\b","i")};});
+  var strong=SHOWS.concat(["devastated","petrified","horrified","miserable","overjoyed","delighted","ecstatic","exhausted","fascinated","astonished","amazed"]).map(function(f){return {l:f,g:"f",strong:true,hide:SHOWS.indexOf(f)<0,re:new RegExp("\\b"+f+"\\b","i")};});
+  var all=now.concat(past,feel,strong);
+  stage.innerHTML='<section class="stack"><p class="eyebrow">Star 3 · Writing</p><h2>Shine your story</h2>'+art("tucson")+
+  '<p class="lead">This part is true.</p>'+
+  '<p>In the USA, Omar studied and became a social worker. He founded Refugee Strong, a project that helps students in Dadaab. Today he works with refugees to give them a better life, and he never forgets where he comes from.</p>'+
+  '<p>Imagine: Omar is invited to speak to new UN workers. Soon they will interview refugee children for the first time, just like the two men who once interviewed him.</p>'+
+  '<p><b>Write Omar’s speech to the new UN workers: at least 50 words, and you can write as much as you like.</b> Tell them</p>'+
+  '<ul><li>how he felt as a boy in Dadaab and in his first interview,</li><li>what the men should have done differently to help him and Hassan feel better,</li><li>what or who helped him most,</li><li>what the new workers ought to do.</li></ul>'+
+  '<p>Use at least one piece of advice (<i>should</i>, <i>ought to</i>, <i>had better</i>), one sentence with <i>should have</i> or <i>ought to have</i>, and three different feeling words, one of them strong. The checklist under your text shows what is still missing.</p></section>'+
+  '<section class="panel task"><p class="muted">Advice, advice about the past, then some feeling words: other feeling words count too. The four marked words are strong adjectives. Remember: very + normal, absolutely + strong.</p><div class="bank" id="marks">'+all.filter(function(f){return !f.hide;}).map(function(f){return '<span class="chip plain"'+(f.strong?' style="border-color:var(--star)"':'')+'>'+f.l+'</span>';}).join("")+'</div>'+
+  '<label for="lt"><b>Omar’s speech</b></label><textarea id="lt" style="min-height:240px" placeholder="Dear new colleagues, when I was a boy in Dadaab …"></textarea>'+
+  '<p class="fb" id="count"></p><button class="btn" type="button" id="done" disabled>Light the last star</button></section>';
+  writer({id:"lt",min:50,max:0,needG:{a:1,p:1,f:3},labels:{a:"advice",p:"should have / ought to have",f:"feeling words"},needStrong:1,key:"letter",star:"e_letter",next:"e_end",words:all});
+};
+SCENES.e_end=function(){
+  endScreen({list:STARS,final:true,hero:finalArt(),deadKeys:["d1","d2","b_d2","c_d1","c_d2","d_n5","e_d1"],eyebrow:"The journey is complete",title:"From Dadaab to a new life",label:"The whole game",
+    reflect:"Read Omar’s speech aloud in your team. Then get ready to talk with the class: <b>What can a game show about a life like Omar’s, and what can it not show?</b>",
+    text:S.letter+(S.note?"\n\n· · ·\n\nNote to Amina (chapter 2):\n"+S.note:""),textLabel:"Omar’s speech to the new UN workers",
+    story:'<section class="panel stack real"><p class="eyebrow">And the real Omar?</p><h3>Two sons, found again</h3>'+
+      '<p>For years, Omar did not know whether his mother was alive. In 2014 a woman named Hawa Ali arrived in Ifo camp. Fatuma showed her a photo, and she recognised the two boys: Omar and Hassan were her sons.</p>'+
+      '<p>In 2017, Omar travelled to Kenya and saw his mother again. When the book came out, she was still living in Kenya and could not join her sons in the USA.</p>'+
+      '<p>Omar studied, became a social worker and has four children. With Refugee Strong, he brings books, pencils and lamps to the students of Dadaab, where his own story began.</p></section>',
+    next:badgeHTML()+'<section class="panel stack cwarn"><p class="eyebrow">Finished early?</p><h3>Bonus · Shooting stars</h3><p>Three harder bonus stars are waiting: a mistake hunt, a tricky text and one more piece of writing. Can your team catch them all?</p><button class="btn" type="button" id="nextch">Start the bonus chapter</button></section>',nextScene:"x_intro"});
+};
+
+
+/* ---------- save and continue later: a code (hosted game) or a file (works everywhere) ---------- */
+var SaveBox=(function(){
+  function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];});}
+  var box=document.getElementById("savebox"),card=$(".sb-card",box),last=null;
+  function open(html){last=document.activeElement;card.innerHTML=html+'<div class="sb-row"><button class="btn ghost" type="button" id="sb-close">Close</button></div>';box.hidden=false;
+    $("#sb-close").addEventListener("click",close);var f=$("button,input",card);try{f.focus();}catch(e){}}
+  function close(){box.hidden=true;card.innerHTML="";try{last&&last.focus();}catch(e){}}
+  box.addEventListener("click",function(e){if(e.target===box){close();}});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!box.hidden){close();}});
+  function hasProgress(){return !!(S.team||Object.keys(S.stars).length);}
+  function apply(st){
+    if(!st||typeof st!=="object"||typeof st.scene!=="string"||typeof st.stars!=="object"){return false;}
+    var n=fresh(),k;for(k in st){n[k]=st[k];}
+    ["first","dead","stars","done","skipped","kids","goats"].forEach(function(x){if(!n[x]||typeof n[x]!=="object"){n[x]={};}});
+    if(!SCENES[n.scene]){n.scene="title";}
+    S=n;save();close();render();toast("Welcome back, "+(S.team||"team")+"! Your stars and texts are here again.");return true;
+  }
+  function fileName(){return "stars-"+(String(S.team||"team").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"team")+".json";}
+  function download(){
+    var blob=new Blob([JSON.stringify({game:"the-stars-in-the-sky",saved:new Date().toISOString(),state:S},null,1)],{type:"application/json"});
+    var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=fileName();document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);
+    $("#sb-fmsg").textContent="Saved as "+fileName()+". On an iPad you find it in the Files app under Downloads. Send it to yourself (for example by e-mail or AirDrop).";
+  }
+  function saveView(){
+    var st=count(STARS);
+    open('<h3 id="sb-h">Save and continue later</h3><p>Your team: <b>'+esc(S.team||"(no name yet)")+'</b> · '+st+' of 15 stars. Everything is saved: your stars, your choices and your texts.</p>'+
+      (API?'<section class="stack"><h4>Option 1: a code (easiest)</h4><p>Get a code, write it down, and at home open the game, tap <b>Continue a saved game</b> on the first screen and type the code. It works for 30 days.</p><div class="sb-row"><button class="btn" type="button" id="sb-get">Get our code</button></div><div id="sb-out"></div></section>':'')+
+      '<section class="stack"><h4>'+(API?'Option 2: a file':'Save as a file')+'</h4><p>Download a small file with your progress. At home, open the game, tap <b>Continue a saved game</b> and choose the file.</p><div class="sb-row"><button class="btn'+(API?' ghost':'')+'" type="button" id="sb-file">Download our file</button></div><p class="muted" id="sb-fmsg"></p></section>');
+    $("#sb-file").addEventListener("click",download);
+    if(API){$("#sb-get").addEventListener("click",function(){
+      var b=$("#sb-get");b.disabled=true;b.textContent="Saving …";
+      fetch("/api/save",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(S)}).then(function(r){return r.json();}).then(function(j){
+        if(!j.ok){throw new Error(j.error);}
+        $("#sb-out").innerHTML='<p>Your code:</p><div class="sb-code">'+esc(j.code)+'</div><p class="muted">Write it down or take a photo of it. Game link: '+esc(location.host)+'</p>';
+        b.textContent="Code saved";
+      }).catch(function(){b.disabled=false;b.textContent="Try again";$("#sb-out").innerHTML='<p class="sb-msg" style="color:var(--stop)">No connection right now. Please download the file instead.</p>';});
+    });}
+  }
+  function loadView(){
+    open('<h3 id="sb-h">Continue a saved game</h3>'+(hasProgress()?'<p class="sb-msg" style="color:var(--star)">Careful: this replaces the progress that is on this device now ('+esc(S.team||"no name")+', '+count(STARS)+' stars).</p>':'')+
+      (API?'<section class="stack"><h4>With a code</h4><div class="sb-row"><input class="sb-in" id="sb-code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234" aria-label="Your code"><button class="btn" type="button" id="sb-load">Continue</button></div><p class="sb-msg" id="sb-cmsg"></p></section>':'')+
+      '<section class="stack"><h4>With a file</h4><div class="sb-row"><input type="file" id="sb-pick" accept=".json,application/json"></div><p class="sb-msg" id="sb-pmsg"></p></section>');
+    $("#sb-pick").addEventListener("change",function(){
+      var f=this.files&&this.files[0];if(!f){return;}var rd=new FileReader();
+      rd.onload=function(){var ok=false;try{var j=JSON.parse(rd.result);ok=apply(j&&j.state?j.state:j);}catch(e){}if(!ok){$("#sb-pmsg").textContent="This file does not contain a saved game.";$("#sb-pmsg").style.color="var(--stop)";}};
+      rd.readAsText(f);
+    });
+    if(API){
+      function go2(){var c=$("#sb-code").value.toUpperCase().replace(/[^A-Z0-9]/g,""),m=$("#sb-cmsg");
+        if(c.length!==6){m.textContent="The code has six letters and numbers.";m.style.color="var(--stop)";return;}
+        m.textContent="Loading …";m.style.color="";
+        fetch("/api/load?code="+encodeURIComponent(c),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
+          if(!j.ok||!apply(j.state)){m.textContent=j.error==="not-found"?"We cannot find this code. Check every letter (and that it is not older than 30 days).":"Something went wrong. Try again or use the file.";m.style.color="var(--stop)";}
+        }).catch(function(){m.textContent="No connection right now. Try again in a moment.";m.style.color="var(--stop)";});}
+      $("#sb-load").addEventListener("click",go2);
+      $("#sb-code").addEventListener("keydown",function(e){if(e.key==="Enter"){go2();}});
+    }
+  }
+  return {save:saveView,load:loadView};
+})();
+document.getElementById("savebtn").addEventListener("click",function(){SaveBox.save();});
+/* ---------- footer buttons ---------- */
+document.getElementById("home").addEventListener("click",function(){go("title");});
+var rb=document.getElementById("restart"),armed=false;
+rb.addEventListener("click",function(){
+  if(!armed){armed=true;rb.textContent="Tap again to delete this team’s progress";setTimeout(function(){armed=false;rb.textContent="Start again";},4000);return;}
+  armed=false;rb.textContent="Start again";
+  S=fresh();save();render();
+});
+
+render();
+
+/* ---------- intro: the sun sets over the camp, the stars light up, the title appears ---------- */
+var showIntro=(function(){
+  var el=document.getElementById("intro"),bound=false;
+  function close(){
+    SND.unlock();SND.stopIntro();
+    el.classList.add("out");
+    setTimeout(function(){el.hidden=true;el.classList.remove("out");window.scrollTo(0,0);},600);
+    document.removeEventListener("keydown",esc);
+  }
+  function esc(e){if(e.key==="Escape"){close();}}
+  var bg=document.getElementById("ibegin");
+  bg.addEventListener("click",function(){SND.unlock();el.classList.add("play");SND.intro();try{document.getElementById("iskip").focus({preventScroll:true});}catch(e){}});
+  return function(autoplay){
+    var fresh=S.scene==="title";
+    bg.textContent=fresh?"Tap to begin":"Tap to continue";
+    $("#istart",el).textContent=fresh?"Start":"Continue";
+    $(".i-text p:last-of-type",el).textContent=fresh?"From Dadaab to a new life · a game in five chapters":"Welcome back"+(S.team?", "+S.team:"")+". Your journey goes on.";
+    var box=$(".i-stars",el),h="",i,seed=11;
+    function rnd(){seed=(seed*9301+49297)%233280;return seed/233280;}
+    for(i=0;i<60;i++){h+='<span class="dim" style="left:'+(rnd()*100).toFixed(1)+'%;top:'+(rnd()*55).toFixed(1)+'%;animation-delay:'+(3+rnd()*2).toFixed(2)+'s"></span>';}
+    for(i=0;i<15;i++){
+      var left=7+i*(86/14)+(rnd()-0.5)*3, top=24-14*Math.sin(Math.PI*i/14)+(rnd()-0.5)*5;
+      h+='<span style="left:'+left.toFixed(1)+'%;top:'+top.toFixed(1)+'%;animation-delay:'+(4.9+i*0.17).toFixed(2)+'s"><svg viewBox="0 0 24 24"><polygon points="'+starPoints(12,12,11)+'" fill="#f6c650"/></svg></span>';
+    }
+    box.innerHTML=h;
+    el.classList.remove("out","play");
+    el.hidden=false;SND.sync();
+    if(autoplay){SND.unlock();el.classList.add("play");SND.intro();}else{try{bg.focus({preventScroll:true});}catch(e){}}
+    if(!bound){
+      document.getElementById("istart").addEventListener("click",close);
+      document.getElementById("iskip").addEventListener("click",close);
+      bound=true;
+    }
+    document.addEventListener("keydown",esc);
+  };
+})();
+SND.sync();
+showIntro();
+report();
+})();
+</script>
+</body>
+</html>
