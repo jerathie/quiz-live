@@ -414,3 +414,20 @@ details.more summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--m
 .guide{max-height:88vh;overflow:auto}.guide h4{margin:16px 0 4px;font-size:16px;color:var(--brand)}.guide p,.guide li{margin:2px 0;line-height:1.45}.guide ul,.guide ol{margin:4px 0;padding-left:20px}
 .seg{display:inline-flex;background:#f0eff6;border-radius:999px;padding:3px}.seg button{min-height:30px;padding:2px 12px;border-radius:999px;background:none;font-size:13px}.seg button.on{background:#fff;box-shadow:0 1px 4px #0002}
 body.dropping::after{content:'⇩ Drop quiz files to import';position:fixed;inset:14px;border:4px dashed var(--brand);border-radius:24px;background:#ffffffd9;display:grid;place-items:center;font-size:28px;font-weight:800;color:var(--brand);z-index:99;pointer-events:none}
+
+/* title image, hardest questions */
+.coverf{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.coverf .lbl{flex-basis:100%}
+.cvp{width:150px;aspect-ratio:16/9;border-radius:10px;background:center/cover #eee;box-shadow:0 1px 4px #0002}
+.qthumb{height:110px;background:center/cover;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0}
+.stage .cover{position:absolute;inset:0;background:center/cover;z-index:0;animation:coverin 1.6s var(--ease) both}
+.stage .cover::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#0005 0%,#0003 40%,#000a 100%)}
+.stage .cover~.body,.stage .cover~*{position:relative;z-index:1}
+.stage .cover~.body .ititle,.stage .cover~.body .isub,.stage .cover~.body .kick{text-shadow:0 2px 18px #0008}
+@keyframes coverin{from{opacity:0;transform:scale(1.06)}to{opacity:1;transform:none}}
+.hardl{display:flex;flex-direction:column;gap:14px;text-align:left}
+.hq{display:flex;gap:18px;align-items:center;background:#fff;color:var(--cink);border-radius:22px;padding:16px 20px;border-left:10px solid var(--rc);animation:rise .6s var(--d) var(--ease) both;box-shadow:0 10px 30px #0002}
+.hp{flex:none;width:96px;text-align:center;display:flex;flex-direction:column}.hp b{font-size:38px;line-height:1;color:var(--no)}.hp span{font-size:13px;opacity:.7;font-weight:600}
+.ht{flex:1;min-width:0}.ht p{margin:0 0 6px;font-size:clamp(18px,1.6vw,26px);font-weight:600;line-height:1.3}
+.ha{display:inline-block;background:#E6F7EF;color:#0b7a52;font-weight:700;border-radius:10px;padding:4px 12px;font-size:clamp(15px,1.3vw,21px)}
+.ht small{display:block;margin-top:6px;opacity:.75;font-size:14px}
+.hq img{flex:none;width:150px;height:100px;object-fit:cover;border-radius:12px}
