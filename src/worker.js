@@ -29,6 +29,20 @@ export default {
       if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
       return env.ROOMS.get(env.ROOMS.idFromName(pin)).fetch(req);
     }
+    if (url.pathname === "/api/song") {
+      const q = (url.searchParams.get("q") || "").slice(0, 120), id = (url.searchParams.get("id") || "").replace(/\D/g, "");
+      if (!q && !id) return json({ results: [] });
+      const api = id ? `https://itunes.apple.com/lookup?id=${id}&country=DE&entity=song`
+        : `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=12&country=DE`;
+      try {
+        const r = await fetch(api, { cf: { cacheTtl: 3600, cacheEverything: true } });
+        const d = await r.json();
+        const results = (d.results || []).filter((x) => x.previewUrl && x.wrapperType === "track").map((x) => ({
+          id: x.trackId, title: x.trackName, artist: x.artistName, year: String(x.releaseDate || "").slice(0, 4),
+          art: String(x.artworkUrl100 || "").replace("100x100", "300x300"), preview: x.previewUrl }));
+        return json({ results });
+      } catch (e) { return json({ results: [], error: "search failed" }, 502); }
+    }
     if (url.pathname === "/api/ping") return json({ ok: true, app: "quiz-live", v: 3, staff: !!env.STAFF_CODE });
     return env.ASSETS.fetch(req);
   },
