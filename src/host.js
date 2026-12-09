@@ -169,33 +169,69 @@ function libHTML(){
   <div class="row">${CFG.server?`<button class="pri" data-act="play" data-i="${i}" ${n?'':'disabled'}>▶ Play</button><button data-act="demo" data-i="${i}" ${n?'':'disabled'} title="Try it with simulated students — no server needed">Demo</button>`:`<button class="pri" data-act="demo" data-i="${i}" ${n?'':'disabled'} title="Simulated students — no server needed">▶ Demo</button><button data-act="play" data-i="${i}" ${n?'':'disabled'} title="Needs your game server (Settings)">Play live</button>`}<button data-act="edit" data-i="${i}">Edit</button><button class="ghost" data-act="dupe" data-i="${i}">Duplicate</button><button class="ghost" data-act="export" data-i="${i}">Export</button><button class="ghost" data-act="del" data-i="${i}">Delete</button></div></div></section>`}).join(''):`<div class="card empty">No quizzes yet. Create one, import a Quiz Live / Quiz Board file — or <button class="pri" data-act="addsample" style="margin-left:6px">Add the sample quiz</button></div>`}</div></main>`}
 
 /* =================== EDITOR =================== */
-function openEditor(q){ed={d:clone(q),tab:0,dirty:false};view='edit';render();window.scrollTo(0,0)}
-function edHTML(){const d=ed.d,r=d.rounds[ed.tab],rc=rColor(r,ed.tab);
- return`<div class="ed" style="--rc:${rc}"><div class="edbar"><h2>${esc(d.title||'Untitled')}${ed.dirty?' •':''}</h2><button class="ghost" data-act="eguide">Copy format guide</button><button class="ghost" data-act="ecopy">Copy JSON</button><button class="ghost" data-act="eclose">Close</button><button data-act="esave">Save</button><button class="pri" data-act="esaveplay">Save & play ▸</button></div>
- <div class="edin"><div class="meta">
+function openEditor(q){ed={d:clone(q),tab:0,qi:q.rounds[0]&&q.rounds[0].qs.length?0:-1,meta:false,dirty:false,multi:{}};view='edit';render();window.scrollTo(0,0)}
+const TICON={choice:'☑',typed:'⌨',number:'#',order:'⇅',match:'⇄',gap:'▭',errors:'🔍',hotspot:'🎯',open:'✎',argue:'💬',sketch:'🎨',poll:'📊',race:'🏁',list:'📋',relay:'🔁',task:'🎭'};
+const QPICK=[['Questions',[['choice','Multiple choice','2–6 answers, one or more correct'],['tf','True / false','Two answers'],['typed','Typed answer','Students type a word or phrase'],['gap','Gap fill','A text with gaps'],['errors','Error hunt','Tap the mistake in a sentence'],['number','Number','Estimate — close answers score too'],['order','Put in order','Sort items into the right order'],['match','Match pairs','Words and meanings, pictures …'],['hotspot','Tap the image','Find the right spot in a picture']]],
+ ['Creative',[['open','Open answer','Free answer — you judge'],['argue','Best argument','Answers, then a class vote'],['sketch','Sketch','Draw, then vote'],['poll','Poll / word cloud','Opinions, no right answer']]],
+ ['Team tasks',[['race','Vocab race','Quizlet-Live style, cards spread across phones'],['list','Team list','Collect as many as you can'],['relay','Relay','Each member answers one part'],['task','Live task with roles','Roles on each phone']]]];
+const qShort=q=>{let t=q.q||q.text||(q.song&&q.song.title)||'';t=String(t).replace(/[*\[\]{}|]/g,'').replace(/\s+/g,' ').trim();return t||'('+TYPES[q.type]+')'};
+function outlineHTML(){const d=ed.d;
+ return`<button class="eoset${ed.meta?' on':''}" data-act="emeta">⚙ Quiz settings<span class="small">Title, language, title image</span></button>
+ ${d.rounds.map((r,ri)=>{const rc=rColor(r,ri);return`<div class="eor" style="--rc:${rc}"><div class="eorh${ri===ed.tab&&ed.qi<0&&!ed.meta?' on':''}" role="button" tabindex="0" data-act="eselr" data-r="${ri}" data-drop="${ri}.${r.qs.length}"><span class="dot" style="background:${rc}"></span><b>${ri+1}. ${esc(r.name||'Round '+(ri+1))}</b><span class="small">${r.qs.length}</span></div>
+  ${r.qs.map((q,qi)=>{const w=qWarn(q);return`<div class="eoq${ri===ed.tab&&qi===ed.qi&&!ed.meta?' on':''}" role="button" tabindex="0" draggable="true" data-act="eselq" data-r="${ri}" data-i="${qi}" data-drag="${ri}.${qi}" data-drop="${ri}.${qi}" title="${esc(TYPES[q.type])} — drag to move"><span class="n">${qi+1}</span><span class="ic">${TICON[q.type]||'•'}</span><span class="t">${esc(qShort(q))}</span>${q.song?'<span class="bd">🎵</span>':''}${q.image?'<span class="bd">🖼</span>':''}${w?`<span class="bd w" title="${esc(w)}">⚠</span>`:''}</div>`}).join('')}
+  <div class="eoadd" role="button" tabindex="0" data-act="eaddpick" data-r="${ri}" data-drop="${ri}.${r.qs.length}">+ Question</div></div>`}).join('')}
+ <div class="eoadd" role="button" tabindex="0" data-act="eaddround">+ Round</div>
+ <p class="small eohint">Click to edit · drag to reorder · ↑ ↓ keys jump between questions</p>`}
+function metaHTML(){const d=ed.d;return`<div class="epanel"><h3>Quiz settings</h3><div class="meta">
  <label><span class="lbl">Title</span><input data-f="title" value="${esc(d.title)}"></label>
  <label><span class="lbl">Subtitle (optional)</span><input data-f="subtitle" value="${esc(d.subtitle)}"></label>
  <label><span class="lbl">Language on screen and phones</span><select data-f="lang"><option value="en"${d.lang==='en'?' selected':''}>English</option><option value="de"${d.lang==='de'?' selected':''}>Deutsch</option></select></label>
-<div class="coverf"><span class="lbl">Title image (optional)</span>${d.cover?`<div class="cvp" style="background-image:url('${esc(d.cover)}')"></div><button class="ghost" data-act="ermcover">Remove</button>`:`<span class="fbtn"><button tabindex="-1" class="ghost">🖼 Add title image</button><input type="file" accept="image/*" data-cover="1"></span><span class="small">Shown on the big screen when the quiz starts.</span>`}</div>
+ <div class="coverf"><span class="lbl">Title image (optional)</span>${d.cover?`<div class="cvp" style="background-image:url('${esc(d.cover)}')"></div><button class="ghost" data-act="ermcover">Remove</button>`:`<span class="fbtn"><button tabindex="-1" class="ghost">🖼 Add title image</button><input type="file" accept="image/*" data-cover="1"></span><span class="small">Shown on the big screen when the quiz starts.</span>`}</div>
  <label class="chk" style="align-self:end"><input type="checkbox" data-f="phoneQ" ${d.phoneQ?'checked':''}><span>Also show the question on phones<br><span class="small">Text answers always appear on phones; pictures only on the big screen.</span></span></label></div>
- <div class="tabs">${d.rounds.map((x,i)=>`<button class="${i===ed.tab?'on':''}" data-act="etab" data-i="${i}" style="--rc:${rColor(x,i)}"><span class="dot" style="background:${rColor(x,i)}"></span>${i+1}. ${esc(x.name||'Round')} · ${x.qs.length}</button>`).join('')}<button data-act="eaddround">+ Round</button></div>
- ${(()=>{const n=d.rounds.reduce((a,r)=>a+r.qs.filter(q=>q.song&&!q.song.preview).length,0);return n?`<div class="songbar">🎵 ${n} song${n>1?'s are':' is'} not linked yet. <button data-act="songlinkall">${ed.linking?'Linking…':'Link automatically'}</button><span class="small">Picks the top search result — test each with ▶ afterwards.</span></div>`:''})()}
- <div class="rmeta"><label><span class="lbl">Round name / topic</span><input data-f="rounds.${ed.tab}.name" value="${esc(r.name)}"></label>
+ <div class="row" style="margin-top:12px"><button class="pri" data-act="emeta">Done</button></div></div>`}
+function pickHTML(){return`<div class="epanel" id="epick"><h3>Add a question to this round</h3>${QPICK.map(([g,L])=>`<span class="lbl">${g}</span><div class="pick">${L.map(([k,n,s])=>`<button data-act="eaddq" data-k="${k}"><span class="ic">${TICON[k==='tf'?'choice':k]}</span><b>${n}</b><span class="small">${s}</span></button>`).join('')}</div>`).join('')}
+ <span class="lbl">From a word list</span><div class="pick"><button data-act="qlmodal"><span class="ic">⇩</span><b>Import Quizlet set…</b><span class="small">Vocab race + match questions</span></button></div>
+ <p class="small">Consensus, buzzer and wager are round styles (above). Jigsaw clues and “uncover the picture” are under “More options” in a question.</p></div>`}
+function edRoundHTML(){const r=ed.d.rounds[ed.tab],rc=rColor(r,ed.tab),d=ed.d;return`<div class="rmeta"><label><span class="lbl">Round name / topic</span><input data-f="rounds.${ed.tab}.name" value="${esc(r.name)}"></label>
  <label><span class="lbl">Game style</span><select data-f="rounds.${ed.tab}.style">${Object.entries(STYLES).map(([k,v])=>`<option value="${k}"${r.style===k?' selected':''}>${v}</option>`).join('')}</select></label>
  <label><span class="lbl">Timer (s, 0 = off)</span><input type="number" min="0" max="600" data-f="rounds.${ed.tab}.timer" value="${r.timer}"></label>
  <div class="rrow"><span class="lbl" style="margin:0">Colour</span><div class="sw">${ROUNDC.map(c=>`<button data-act="ecolor" data-c="${c}" class="${rc===c?'on':''}" style="--c:${c}" aria-label="Round colour ${c}"></button>`).join('')}</div><span style="flex:1"></span>
- <button class="ghost" data-act="emoveround" data-d="-1" ${ed.tab?'':'disabled'} title="Move left">◂</button><button class="ghost" data-act="emoveround" data-d="1" ${ed.tab<d.rounds.length-1?'':'disabled'} title="Move right">▸</button><button class="danger" data-act="edelround" ${d.rounds.length>1?'':'disabled'}>Remove round</button></div></div>
- ${r.qs.map((q,qi)=>qEd(q,qi,r)).join('')}
- <div class="addq"><b>Add question</b>${[['choice','Multiple choice'],['tf','True / false'],['typed','Typed answer'],['gap','Gap fill'],['errors','Error hunt'],['number','Number'],['order','Put in order'],['match','Match pairs'],['hotspot','Tap the image'],['open','Open answer'],['argue','Best argument'],['sketch','Sketch'],['poll','Poll / word cloud']].map(([k,v])=>`<button data-act="eaddq" data-k="${k}">+ ${v}</button>`).join('')}
- <span class="small" style="flex-basis:100%;margin-top:4px">Team tasks:</span>${[['race','Vocab race'],['list','Team list'],['relay','Relay'],['task','Live task with roles']].map(([k,v])=>`<button data-act="eaddq" data-k="${k}">+ ${v}</button>`).join('')}
- <span class="small" style="flex-basis:100%;margin-top:4px">From a word list:</span><button data-act="qlmodal">⇩ Import Quizlet set…</button>
- <span class="small" style="flex-basis:100%">Consensus is a round style (above). Jigsaw clues and “uncover the picture” are under “More options” in a question.</span></div></div></div>`}
+ <button class="ghost" data-act="emoveround" data-d="-1" ${ed.tab?'':'disabled'} title="Move up">↑ Move round</button><button class="ghost" data-act="emoveround" data-d="1" ${ed.tab<d.rounds.length-1?'':'disabled'} title="Move down">↓</button><button class="danger" data-act="edelround" ${d.rounds.length>1?'':'disabled'}>Remove round</button></div></div>${pickHTML()}`}
+function pvHTML(){if(ed.meta){const d=ed.d;return`<div class="pvs pvcover"${d.cover?` style="background-image:url('${esc(d.cover)}')"`:''}><div class="pvt"><b>${esc(d.title||'Untitled')}</b>${d.subtitle?`<span>${esc(d.subtitle)}</span>`:''}</div></div><p class="small">Title card</p>`}
+ const r=ed.d.rounds[ed.tab];if(!r)return'';const rc=rColor(r,ed.tab);
+ if(ed.qi<0)return`<div class="pvs" style="--rc:${rc}"><div class="pvround"><span>${ed.d.lang==='de'?'Runde':'Round'} ${ed.tab+1}</span><b>${esc(r.name||'')}</b><span>${r.qs.length} ${r.qs.length===1?'question':'questions'}</span></div></div><p class="small">Round title card</p>`;
+ const q=r.qs[ed.qi];if(!q)return'';let body='';const T=x=>esc(String(x??''));
+ if(q.type==='choice')body=`<div class="pvo">${q.options.map((o,i)=>`<span class="${q.correct.includes(i)?'ok':'no'}" style="background:${OPTC[i]}">${o.img?`<img src="${esc(o.img)}" alt="">`:''}${T(o.x)||'&nbsp;'}${q.correct.includes(i)?' ✓':''}</span>`).join('')}</div>`;
+ else if(q.type==='typed')body=`<div class="pva">✓ ${q.answers.map(T).join(' · ')||'—'}</div>`;
+ else if(q.type==='number')body=`<div class="pva">✓ ${T(q.answer)} ${T(q.unit)}${q.tol?` (± ${T(q.tol)})`:''}</div>`;
+ else if(q.type==='order')body=`<ol class="pvl">${q.items.filter(Boolean).map(x=>`<li>${T(x)}</li>`).join('')}</ol>`;
+ else if(q.type==='match'&&q.pairs)body=`<div class="pvl">${q.pairs.map(p=>`<div>${T(p.l)} → ${T(p.r)}</div>`).join('')}</div>`;
+ else if(q.type==='gap'&&q.text!=null)body=`<div class="pva pvtxt">${T(q.text).replace(/\[([^\]]*)\]/g,'<u>$1</u>').replace(/\{([^}]*)\}/g,(m,x)=>'<u>'+x.split('|')[0]+'</u>')}</div>`;
+ else if(q.type==='errors'&&q.text!=null)body=`<div class="pva pvtxt">${T(q.text).replace(/\*([^*]*)\*/g,'<mark>$1</mark>')}</div>`;
+ else body=`<div class="pva">${T(TYPES[q.type])} — students answer on their phones</div>`;
+ const tm=q.time||r.timer;
+ return`<div class="pvs" style="--rc:${rc}"><div class="pvh"><span>${ed.tab+1}.${ed.qi+1}</span>${tm?`<span>⏱ ${tm}s</span>`:''}</div>${q.q||q.song?`<div class="pvq">${q.song?'🎵 ':''}${T(q.q)}</div>`:''}${q.image?`<img class="pvi" src="${esc(q.image)}" alt="">`:''}${body}</div>
+ <p class="small">Big screen, with the answer shown${q.points?` · ${q.points} points`:''}</p>${q.note?`<p class="small"><b>Note:</b> ${T(q.note)}</p>`:''}`}
+function edHTML(){const d=ed.d;if(ed.tab>=d.rounds.length)ed.tab=d.rounds.length-1;const r=d.rounds[ed.tab];if(ed.qi>=r.qs.length)ed.qi=r.qs.length-1;const rc=rColor(r,ed.tab);
+ const nq=d.rounds.reduce((a,r)=>a+r.qs.length,0);
+ const songs=d.rounds.reduce((a,r)=>a+r.qs.filter(q=>q.song&&!q.song.preview).length,0);
+ let center;
+ if(ed.meta)center=metaHTML();
+ else if(ed.qi<0)center=edRoundHTML();
+ else{const all=[];d.rounds.forEach((x,ri)=>x.qs.forEach((_,qi)=>all.push([ri,qi])));const k=all.findIndex(([a,b])=>a===ed.tab&&b===ed.qi);
+  center=`<div class="enav"><button class="ghost" data-act="enav" data-d="-1" ${k>0?'':'disabled'}>◂ Previous</button><span><b>${esc(r.name||'Round '+(ed.tab+1))}</b> · question ${ed.qi+1} of ${r.qs.length}</span><button class="ghost" data-act="enav" data-d="1" ${k<all.length-1?'':'disabled'}>Next ▸</button></div>${qEd(r.qs[ed.qi],ed.qi,r)}
+  <div class="row" style="justify-content:center;margin-top:6px"><button class="ghost" data-act="eaddpick" data-r="${ed.tab}">+ Add a question to this round</button></div>`}
+ return`<div class="ed"><div class="edbar"><h2>${esc(d.title||'Untitled')}${ed.dirty?' •':''}</h2><span class="small">${d.rounds.length} round${d.rounds.length>1?'s':''} · ${nq} question${nq===1?'':'s'}</span><button class="ghost" data-act="eguide">Copy format guide</button><button class="ghost" data-act="ecopy">Copy JSON</button><button class="ghost" data-act="eclose">Close</button><button data-act="esave">Save</button><button class="pri" data-act="esaveplay">Save & play ▸</button></div>
+ ${songs?`<div class="songbar">🎵 ${songs} song${songs>1?'s are':' is'} not linked yet. <button data-act="songlinkall">${ed.linking?'Linking…':'Link automatically'}</button><span class="small">Picks the top search result — test each with ▶ afterwards.</span></div>`:''}
+ <div class="ed3"><nav class="eo" id="eo" aria-label="Quiz outline">${outlineHTML()}</nav><div class="ec" style="--rc:${rc}">${center}</div><aside class="pv" id="pv"><span class="lbl">Preview</span>${pvHTML()}</aside></div></div>`}
+function refreshSide(){clearTimeout(refreshSide.t);refreshSide.t=setTimeout(()=>{if(view!=='edit'||!ed)return;const o=$('#eo'),p=$('#pv');if(o){const s=o.scrollTop;o.innerHTML=outlineHTML();o.scrollTop=s}if(p)p.innerHTML='<span class="lbl">Preview</span>'+pvHTML()},150)}
+function eoScroll(){setTimeout(()=>{const el=app.querySelector('.eoq.on,.eorh.on');el?.scrollIntoView({block:'nearest'})},20)}
 function qEd(q,qi,r){const p=`rounds.${ed.tab}.qs.${qi}`;const warn=qWarn(q);
  let body='';
- if(q.type==='choice')body=`<div><span class="lbl">Options — tick the correct one(s)${q.correct.length>1?' · multi-select':''}</span><div class="og">${q.options.map((o,oi)=>`<input type="checkbox" data-cor="${p}" value="${oi}" ${q.correct.includes(oi)?'checked':''} aria-label="correct ${LET[oi]}"><span class="L" style="background:${OPTC[oi]}">${LET[oi]}</span><input data-f="${p}.options.${oi}.x" value="${esc(o.x)}" placeholder="${o.img?'Caption (optional)':'Option '+LET[oi]}">
+ if(q.type==='choice')body=`<div><span class="lbl">Answers — click <b class="okmini">✓</b> to mark the correct one</span><div class="og">${q.options.map((o,oi)=>`<button class="okb${q.correct.includes(oi)?' on':''}" data-act="ecor" data-q="${p}" data-o="${oi}" title="${q.correct.includes(oi)?'This answer is correct':'Mark as the correct answer'}" aria-pressed="${q.correct.includes(oi)}">✓</button><span class="L" style="background:${OPTC[oi]}">${LET[oi]}</span><input class="${q.correct.includes(oi)?'cor':''}" data-f="${p}.options.${oi}.x" value="${esc(o.x)}" placeholder="${o.img?'Caption (optional)':'Option '+LET[oi]}">
   ${o.img?`<span class="row" style="gap:4px;flex-wrap:nowrap"><img src="${esc(o.img)}" alt=""><button data-act="ermoimg" data-q="${p}" data-o="${oi}" title="Remove picture">✕</button></span>`:`<span class="fbtn"><button tabindex="-1" class="ghost" title="Picture as answer">🖼</button><input type="file" accept="image/*" data-oimg="${p}" data-o="${oi}" title="Picture as answer"></span>`}
   <button class="ghost" data-act="ermopt" data-q="${p}" data-o="${oi}" ${q.options.length>2?'':'disabled'} title="Remove option">−</button>`).join('')}</div>
-  ${q.options.length<6?`<button class="ghost" style="margin-top:8px;min-height:34px;font-size:14px" data-act="eaddopt" data-q="${p}">+ Option</button>`:''}</div>`;
+  <div class="row" style="margin-top:8px;gap:14px">${q.options.length<6?`<button class="ghost" style="min-height:34px;font-size:14px" data-act="eaddopt" data-q="${p}">+ Option</button>`:''}<label class="chk" style="margin:0"><input type="checkbox" data-multi="${p}" ${q.correct.length>1||ed.multi[q.id]?'checked':''}><span>Several answers can be correct</span></label></div></div>`;
  if(q.type==='typed')body=`<div><label><span class="lbl">Accepted answers — one per line</span><textarea rows="3" data-lines="${p}.answers">${esc(q.answers.join('\n'))}</textarea></label><label class="chk"><input type="checkbox" data-f="${p}.strict" ${q.strict?'checked':''}><span>Exact spelling only (otherwise small typos still count)</span></label></div>`;
  if(q.type==='number')body=`<div class="qf" style="margin-top:0"><label><span class="lbl">Correct number</span><input type="number" step="any" data-f="${p}.answer" value="${q.answer}"></label><label><span class="lbl">Full points within ±</span><input type="number" step="any" min="0" data-f="${p}.tol" value="${q.tol}"></label><label><span class="lbl">Some points up to ±</span><input type="number" step="any" min="0" data-f="${p}.range" value="${q.range}"></label><label><span class="lbl">Unit (optional)</span><input data-f="${p}.unit" value="${esc(q.unit)}"></label></div>`;
  if(q.type==='order')body=`<div><label><span class="lbl">Items in the CORRECT order — one per line (2–8). Phones get them shuffled.</span><textarea rows="5" data-lines="${p}.items">${esc(q.items.join('\n'))}</textarea></label></div>`;
@@ -214,7 +250,7 @@ function qEd(q,qi,r){const p=`rounds.${ed.tab}.qs.${qi}`;const warn=qWarn(q);
  ${q.audio||q.image?`<p class="small" style="margin:6px 0 0">${q.type==='hotspot'?'The picture is shown on the big screen and, smaller, on phones.':'Pictures and audio play only on the big screen.'}</p>`:''}</div>${body}</div>${extra}
  <div class="qf"><label><span class="lbl">Timer (s)</span><input type="number" min="0" data-f="${p}.time" value="${q.time||''}" placeholder="${r.timer}"></label><label><span class="lbl">Points</span><input type="number" min="0" step="100" data-f="${p}.points" value="${q.points||''}" placeholder="1000"></label><label style="flex:4"><span class="lbl">Teacher note (shown with the answer, optional)</span><input data-f="${p}.note" value="${esc(q.note||'')}"></label></div>
  ${warn?`<p class="warnl">⚠ ${warn}</p>`:''}</div>`}
-function qWarn(q){if(!q.q.trim()&&!q.image&&!q.audio&&!q.song)return'The question is empty.';if(q.song&&!q.song.preview)return'Choose the song (search under the question).';if(q.revealImg&&!q.image)return'Add the picture (it is uncovered gradually).';
+function qWarn(q){if(!q.q.trim()&&!q.image&&!q.audio&&!q.song&&!String(q.text||'').trim())return'The question is empty.';if(q.song&&!q.song.preview)return'Choose the song (search under the question).';if(q.revealImg&&!q.image)return'Add the picture (it is uncovered gradually).';
  if(T2[q.type]&&T2[q.type].warn){const w=T2[q.type].warn(q);if(w)return w}
  if(q.type==='choice'){if(q.options.some(o=>!o.x.trim()&&!o.img))return'An option is empty.';if(q.options.some(o=>o.x.length>90))return'Long options are hard to read on phones — keep them short.'}
  if(q.type==='typed'&&!q.answers.length)return'Add at least one accepted answer.';
@@ -713,6 +749,12 @@ function guideModal(l){l=l||lsGet('ql-guidelang',navigator.language.startsWith('
  modal=`<div class="mbg"><div class="mod wide guide"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${l==='de'?'Kurzanleitung':'Quick start'}</h3><span class="seg"><button class="${l==='de'?'on':''}" data-act="guide" data-l="de">Deutsch</button><button class="${l==='en'?'on':''}" data-act="guide" data-l="en">English</button></span></div>${l==='de'?GUIDE_DE:GUIDE_EN}<div class="row"><button class="pri" data-act="mclose">${l==='de'?'Los geht’s':'Got it'}</button></div></div></div>`;render()}
 async function importFiles(files){let n=0,bad=[];for(const f of files){try{const qs=parseImport(await f.text());for(const q of qs){await LIB.save(q);n++}}catch(e){bad.push(f.name)}}
  modal=null;await loadLib();render();toast(n?`Imported ${n} quiz${n===1?'':'zes'}${bad.length?' · could not read: '+bad.join(', '):''}`:'Could not read '+bad.join(', '))}
+let dragQ=null;
+document.addEventListener('dragstart',e=>{const el=e.target.closest?.('[data-drag]');if(!el||view!=='edit')return;dragQ=el.dataset.drag;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragQ)}catch(x){}el.classList.add('dragging')});
+document.addEventListener('dragover',e=>{if(!dragQ)return;const t=e.target.closest?.('[data-drop]');app.querySelectorAll('.dropin').forEach(x=>x!==t&&x.classList.remove('dropin'));if(!t)return;e.preventDefault();t.classList.add('dropin')});
+document.addEventListener('dragend',()=>{dragQ=null;app.querySelectorAll('.dropin,.dragging').forEach(x=>x.classList.remove('dropin','dragging'))});
+document.addEventListener('drop',e=>{if(!dragQ||view!=='edit')return;const t=e.target.closest?.('[data-drop]');const src=dragQ;dragQ=null;if(!t)return;e.preventDefault();e.stopImmediatePropagation();const [r1,i1]=src.split('.').map(Number);let [r2,i2]=t.dataset.drop.split('.').map(Number);
+ const R=ed.d.rounds;if(r1===r2&&(i2===i1||i2===i1+1&&!t.classList.contains('eoq'))){render();return}const [q]=R[r1].qs.splice(i1,1);if(r1===r2&&i1<i2)i2--;R[r2].qs.splice(i2,0,q);ed.tab=r2;ed.qi=i2;ed.meta=false;ed.dirty=true;render()},true);
 document.addEventListener('dragover',e=>{if(view==='lib'&&[...(e.dataTransfer?.types||[])].includes('Files')){e.preventDefault();document.body.classList.add('dropping')}});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dropping')});
 document.addEventListener('drop',e=>{document.body.classList.remove('dropping');if(view!=='lib'||!e.dataTransfer?.files?.length)return;e.preventDefault();importFiles([...e.dataTransfer.files].filter(f=>/\.(json|jsonc|html?|txt)$/i.test(f.name)))});
@@ -740,19 +782,25 @@ const A={
  export(d){const q=clone(quizzes[+d.i]);delete q._file;download(slug(q.title)+'.json',JSON.stringify(q,null,1),'application/json')},
  del(d){const q=quizzes[+d.i];ask(`Delete “${q.title}”?`,async()=>{await LIB.remove(q);await loadLib()},'Delete')},
  // editor
- etab(d){ed.tab=+d.i;render()},
- eaddround(){ed.d.rounds.push({id:uid(),name:'',style:'classic',timer:20,qs:[]});ed.tab=ed.d.rounds.length-1;ed.dirty=true;render()},
- edelround(){const r=ed.d.rounds[ed.tab];const go=()=>{ed.d.rounds.splice(ed.tab,1);ed.tab=Math.max(0,ed.tab-1);ed.dirty=true};if(r.qs.length)ask(`Remove round “${r.name||ed.tab+1}” and its ${r.qs.length} questions?`,go,'Remove');else{go();render()}},
+ etab(d){ed.tab=+d.i;ed.qi=-1;ed.meta=false;render()},
+ eselr(d){ed.tab=+d.r;ed.qi=-1;ed.meta=false;render();window.scrollTo(0,0)},
+ eselq(d){ed.tab=+d.r;ed.qi=+d.i;ed.meta=false;render();window.scrollTo(0,0)},
+ emeta(){ed.meta=!ed.meta;render();window.scrollTo(0,0)},
+ eaddpick(d){ed.tab=+d.r;ed.qi=-1;ed.meta=false;render();setTimeout(()=>$('#epick')?.scrollIntoView({block:'start',behavior:'smooth'}),30)},
+ enav(d){const all=[];ed.d.rounds.forEach((x,ri)=>x.qs.forEach((_,qi)=>all.push([ri,qi])));let k=all.findIndex(([a,b])=>a===ed.tab&&b===ed.qi)+ +d.d;if(all[k]){[ed.tab,ed.qi]=all[k];render();window.scrollTo(0,0);eoScroll()}},
+ ecor(d){const q=getPath(ed.d,d.q),i=+d.o;const multi=q.correct.length>1||ed.multi[q.id];if(!multi)q.correct=[i];else if(q.correct.includes(i)){if(q.correct.length>1)q.correct=q.correct.filter(x=>x!==i)}else q.correct=[...q.correct,i].sort();ed.dirty=true;render()},
+ eaddround(){ed.d.rounds.push({id:uid(),name:'',style:'classic',timer:20,qs:[]});ed.tab=ed.d.rounds.length-1;ed.qi=-1;ed.meta=false;ed.dirty=true;render();eoScroll()},
+ edelround(){const r=ed.d.rounds[ed.tab];const go=()=>{ed.d.rounds.splice(ed.tab,1);ed.tab=Math.max(0,ed.tab-1);ed.qi=-1;ed.dirty=true};if(r.qs.length)ask(`Remove round “${r.name||ed.tab+1}” and its ${r.qs.length} questions?`,go,'Remove');else{go();render()}},
  emoveround(d){const i=ed.tab,j=i+ +d.d;const R=ed.d.rounds;[R[i],R[j]]=[R[j],R[i]];ed.tab=j;ed.dirty=true;render()},
- eaddq(d){ed.d.rounds[ed.tab].qs.push(newQ(d.k,ed.d.lang));ed.dirty=true;render();setTimeout(()=>{const all=app.querySelectorAll('.qe');all[all.length-1]?.scrollIntoView({block:'center'});all[all.length-1]?.querySelector('textarea')?.focus()},30)},
- emoveq(d){const Q=ed.d.rounds[ed.tab].qs,i=+d.i,j=i+ +d.d;[Q[i],Q[j]]=[Q[j],Q[i]];ed.dirty=true;render()},
- edupq(d){const Q=ed.d.rounds[ed.tab].qs;const c=clone(Q[+d.i]);c.id=uid();Q.splice(+d.i+1,0,c);ed.dirty=true;render()},
+ eaddq(d){const Q=ed.d.rounds[ed.tab].qs;Q.push(newQ(d.k,ed.d.lang));ed.qi=Q.length-1;ed.meta=false;ed.dirty=true;render();window.scrollTo(0,0);eoScroll();setTimeout(()=>app.querySelector('.qe textarea')?.focus(),30)},
+ emoveq(d){const Q=ed.d.rounds[ed.tab].qs,i=+d.i,j=i+ +d.d;[Q[i],Q[j]]=[Q[j],Q[i]];ed.qi=j;ed.dirty=true;render();eoScroll()},
+ edupq(d){const Q=ed.d.rounds[ed.tab].qs;const c=clone(Q[+d.i]);c.id=uid();Q.splice(+d.i+1,0,c);ed.qi=+d.i+1;ed.dirty=true;render();window.scrollTo(0,0);toast('Copy added below — you are editing the copy')},
  tnreset(d){const t=G.teams.find(x=>x.id===+d.t);if(!t||!t.orig)return;ask(`Reset “${t.name}” to “${t.orig.name}”?`,()=>{t.name=t.orig.name;t.icon=t.orig.icon;delete t.orig;persist();sendNet({t:'lobby',lobby:lobbyInfo()});render()},'Reset')},
  async relib(){await loadLib();render();toast('Folder reloaded')},
  guide(d){guideModal(d&&d.l)},
  async stcsave(d){const v=$('#stc').value.trim();const m=$('#stcmsg');try{const r=await fetch(CFG.server.replace(/\/$/,'')+'/api/staff',{method:'POST',headers:{'X-Staff-Code':v}});if(r.status===401){m.textContent='That code is not right. / Der Code stimmt nicht.';return}}catch(e){m.textContent='Server not reachable.';return}CFG.staff=v;lsSet('ql-cfg',CFG);modal=null;render();if(d.r)startGame()},
  qlmodal(){qlModal()},results(){resultsModal()},resdl(d){const r=lsGet('ql-results',[])[+d.i];if(r)download(resFile(r),r.tab?csvFrom(r.tab,lsGet('ql-scale','')):r.csv,'text/csv;charset=utf-8')},resdel(d){const L=lsGet('ql-results',[]);L.splice(+d.i,1);lsSet('ql-results',L);resultsModal()},xres(){exportNow()},qlgo(){qlApply()},ecopyto(d){copyToModal(+d.i)},ecopygo(){copyToApply()},
- edelq(d){ed.d.rounds[ed.tab].qs.splice(+d.i,1);ed.dirty=true;render()},
+ edelq(d){const Q=ed.d.rounds[ed.tab].qs,i=+d.i;ask(`Delete question ${i+1}${Q[i].q?` (“${qShort(Q[i]).slice(0,50)}”)`:''}?`,()=>{Q.splice(i,1);ed.qi=Math.min(i,Q.length-1);ed.dirty=true},'Delete')},
  eaddopt(d){getPath(ed.d,d.q).options.push({x:''});ed.dirty=true;render()},
  ermopt(d){const q=getPath(ed.d,d.q),o=+d.o;q.options.splice(o,1);q.correct=q.correct.filter(i=>i!==o).map(i=>i>o?i-1:i);if(!q.correct.length)q.correct=[0];ed.dirty=true;render()},
  ermcover(){delete ed.d.cover;ed.dirty=true;render()},
@@ -842,7 +890,7 @@ function qlApply(){let cards=parseCards($('#qlt').value);const err=m=>{$('#qlerr
  if(o.race&&cards.length>=4){const q=newQ('race',ed.d.lang);q.cards=cards.map(c=>c.t+'\t'+c.d).join('\n');q.time=Math.min(600,Math.max(90,cards.length*12));qs.push(q)}
  if(o.m){const mc=shuf(cards);for(let i=0,k=0;i<mc.length&&k<o.mn;i+=6,k++){const g=mc.slice(i,i+6);if(g.length<2)break;const q=newQ('match',ed.d.lang);q.q=de?'Ordnet die Begriffe den Bedeutungen zu.':'Match each word with its meaning.';q.pairs=g.map(c=>({l:clip(c.t,60),r:clip(c.d,90)}));qs.push(q)}}
  qs.push(...items);if(!qs.length)return err('No questions could be made — add more cards.');
- if(o.to==='new'){ed.d.rounds.push({id:uid(),name:de?'Vokabeln':'Vocabulary',style:'classic',timer:20,qs});ed.tab=ed.d.rounds.length-1}else ed.d.rounds[ed.tab].qs.push(...qs);
+ if(o.to==='new'){ed.d.rounds.push({id:uid(),name:de?'Vokabeln':'Vocabulary',style:'classic',timer:20,qs});ed.tab=ed.d.rounds.length-1;ed.qi=0}else{ed.qi=ed.d.rounds[ed.tab].qs.length;ed.d.rounds[ed.tab].qs.push(...qs)}ed.meta=false;
  ed.dirty=true;modal=null;render();toast(qs.length+' questions added')}
 /* ---- copy a question to another quiz / round ---- */
 function copyToModal(qi){copyToModal.qi=qi;copyToModal.tab=ed.tab;
@@ -859,11 +907,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 document.addEventListener('input',e=>{const el=e.target,d=el.dataset;
  if(el.id==='vol'){CFG.vol=+el.value;if(MASTER)MASTER.gain.value=CFG.vol}
  if(el.id==='mvol'){CFG.mvol=+el.value;lsSet('ql-cfg',CFG);if(MUSIC)try{MUSIC.g.gain.setValueAtTime(CFG.mvol,ac().currentTime)}catch(e){}}
- if(view==='edit'&&d.slash){setPath(ed.d,d.slash,el.value.split('/').map(x=>x.trim()).filter(Boolean));ed.dirty=true;return}
+ if(view==='edit'&&d.slash){setPath(ed.d,d.slash,el.value.split('/').map(x=>x.trim()).filter(Boolean));ed.dirty=true;refreshSide();return}
  if(view==='edit'&&d.f&&el.type!=='checkbox'&&el.tagName!=='SELECT'){let v=el.value;if(el.type==='number'||el.type==='range')v=el.value===''?undefined:+el.value;if(el.type==='range'){setPath(ed.d,d.f,v);ed.dirty=true;const c=el.closest('.qe')?.querySelector('.hsed i');if(c&&/target\.r$/.test(d.f))c.style.width=(v*200)+'%';return}setPath(ed.d,d.f,v);ed.dirty=true;
   if(d.f==='title'){const h=$('.edbar h2');if(h)h.textContent=(v||'Untitled')+' •'}
-  if(/^rounds\.\d+\.name$/.test(d.f)){const tb=app.querySelectorAll('.tabs [data-act=etab]')[ed.tab];if(tb)tb.textContent=`${ed.tab+1}. ${v||'Round'} (${ed.d.rounds[ed.tab].qs.length})`}return}
- if(view==='edit'&&d.lines){setPath(ed.d,d.lines,el.value.split('\n').map(s=>s.trim()).filter(Boolean));ed.dirty=true;return}
+  refreshSide();return}
+ if(view==='edit'&&d.lines){setPath(ed.d,d.lines,el.value.split('\n').map(s=>s.trim()).filter(Boolean));ed.dirty=true;refreshSide();return}
  if(view==='setup'&&d.tn!=null){SU.names[+d.tn]=el.value;return}});
 document.addEventListener('change',e=>{const el=e.target,d=el.dataset;
  if(view==='setup'&&d.su){SU[d.su]=el.type==='checkbox'?el.checked:el.type==='number'?Math.max(0,Math.min(30,+el.value||0)):el.value;render();return}
@@ -871,6 +919,7 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;
  if(el.id==='vol'){CFG.vol=+el.value;lsSet('ql-cfg',CFG);if(MASTER)MASTER.gain.value=CFG.vol;return}
  if(d.snd&&el.files[0]){const f=el.files[0],lim=MUSIC_SLOTS.includes(d.snd)?12e6:4e6;if(f.size>lim){toast('That file is too large ('+(f.size/1e6).toFixed(1)+' MB) — use a shorter clip');return}const r=new FileReader();r.onload=async()=>{const url=String(r.result).replace(/^data:[^;]*;/,'data:'+(f.type||'audio/mpeg')+';');await IDB.set('snd:'+d.snd,url);await loadCustomSounds();modal=settingsHTML();render();sfx(d.snd)};r.readAsDataURL(f);return}
  if(view!=='edit')return;
+ if(d.multi){const q=getPath(ed.d,d.multi);if(el.checked)ed.multi[q.id]=1;else{delete ed.multi[q.id];q.correct=[q.correct[0]];ed.dirty=true}render();return}
  if(d.f&&el.type==='checkbox'){setPath(ed.d,d.f,el.checked);ed.dirty=true;if(d.re||/revealImg$/.test(d.f))render();return}
  if(d.f&&el.tagName==='SELECT'){setPath(ed.d,d.f,/\.song\.(len|from)$/.test(d.f)?+el.value:el.value);ed.dirty=true;render();return}
  if(d.lines){setPath(ed.d,d.lines,el.value.split('\n').map(s=>s.trim()).filter(Boolean));render();return}
@@ -886,6 +935,8 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;
  if(d.oimg&&el.files[0]){shrinkImage(el.files[0],700,u=>{getPath(ed.d,d.oimg).options[+d.o].img=u;ed.dirty=true;render()});return}
  if(d.aud&&el.files[0]){const f=el.files[0];if(f.size>6e6){toast('Audio file is large ('+(f.size/1e6).toFixed(1)+' MB) — a short clip works best');}const r=new FileReader();r.onload=()=>{getPath(ed.d,d.aud).audio=r.result;ed.dirty=true;render()};r.readAsDataURL(f);return}});
 document.addEventListener('keydown',e=>{if(modal){if(e.key==='Escape')A.mclose();return}
+ if(view==='edit'&&ed&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(ed.qi<0&&e.key==='ArrowDown'&&ed.d.rounds[ed.tab].qs.length){ed.qi=0;ed.meta=false;render();eoScroll();return}A.enav({d:e.key==='ArrowDown'?1:-1});return}
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[role=button][data-act]')){e.preventDefault();e.target.click();return}}
  if(view!=='game'||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
  if(e.key===' '||e.key==='ArrowRight'||e.key==='Enter'){if(e.key===' '&&G.sub==='open'&&G.timer.total){e.preventDefault();pauseTimer();return}e.preventDefault();const b=app.querySelector('[data-act=next]');if(b&&!b.disabled)next()}
  else if(e.key==='n'||e.key==='N')next();
