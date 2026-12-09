@@ -219,7 +219,7 @@ function folderModal(title,val,cb,okLabel){modal=`<div class="mbg"><div class="m
 function moveModal(i){const q=quizzes[i];const opts=[['',' All quizzes (no folder)'],...LIB.folders.map(f=>[f,f.replace(/\//g,' › ')])];
  modal=`<div class="mbg"><div class="mod"><h3>Move “<span translate="no">${esc(q.title)}</span>”</h3><div class="mvlist">${opts.map(([f,l])=>`<label class="chk"><input type="radio" name="mvf" value="${esc(f)}" ${(q.folder||'')===f?'checked':''}><span translate="${f?'no':'yes'}">${f?'📁 ':'🗂'}${esc(l)}</span></label>`).join('')}</div>
  <label><span class="lbl">…or a new folder</span><input id="mvnew" placeholder="e.g. Englisch/9e" maxlength="80" autocomplete="off"></label><div class="row"><button class="pri" data-act="mvok" data-i="${i}">Move</button><button data-act="mclose">Cancel</button></div></div></div>`;render()}
-async function moveQuiz(i,f){const q=quizzes[i];if(!q)return;f=cleanFolder(f);if((q.folder||'')===f)return;if(f)q.folder=f;else delete q.folder;delete q._hay;
+async function moveQuiz(i,f){const q=quizzes[i];if(!q)return;f=cleanFolder(f);if((q.folder||'')===f){toast(f?'Already in this folder':'Already in All quizzes');return}if(f)q.folder=f;else delete q.folder;delete q._hay;
  try{if(f)await LIB.mkFolder(f);await LIB.save(q);await loadLib();toast(f?`Moved to ${f.replace(/\//g,' › ')}`:'Moved to All quizzes')}catch(e){toast('Could not move that quiz')}}
 
 
@@ -813,16 +813,17 @@ async function importFiles(files){let n=0,bad=[];for(const f of files){try{const
 /* keep the projector laptop awake while a game is on screen */
 const WAKE={l:null,async sync(){try{const want=view==='game'&&!document.hidden&&'wakeLock' in navigator;if(want&&!this.l){this.l=await navigator.wakeLock.request('screen');this.l.addEventListener('release',()=>{this.l=null})}else if(!want&&this.l){const l=this.l;this.l=null;await l.release()}}catch(e){}}};
 document.addEventListener('visibilitychange',()=>WAKE.sync());setInterval(()=>WAKE.sync(),5000);
+const evEl=e=>{const t=e.target;return t&&(t.nodeType===1?t:t.parentElement)};
 let dragCard=null;
-document.addEventListener('dragstart',e=>{const c=e.target.closest?.('[data-qdrag]');if(!c||view!=='lib')return;dragCard=+c.dataset.qdrag;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain','quiz')}catch(x){}c.classList.add('dragging')});
-document.addEventListener('dragover',e=>{if(dragCard==null)return;const t=e.target.closest?.('[data-fdrop]');app.querySelectorAll('.fdropin').forEach(x=>x!==t&&x.classList.remove('fdropin'));if(!t)return;e.preventDefault();e.stopImmediatePropagation();t.classList.add('fdropin')},true);
+document.addEventListener('dragstart',e=>{const c=evEl(e)?.closest('[data-qdrag]');if(!c||view!=='lib')return;dragCard=+c.dataset.qdrag;window.getSelection()?.removeAllRanges();e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain','quiz')}catch(x){}c.classList.add('dragging')});
+document.addEventListener('dragover',e=>{if(dragCard==null)return;const t=evEl(e)?.closest('[data-fdrop]');app.querySelectorAll('.fdropin').forEach(x=>x!==t&&x.classList.remove('fdropin'));if(!t)return;e.preventDefault();e.stopImmediatePropagation();t.classList.add('fdropin')},true);
 document.addEventListener('dragend',()=>{dragCard=null;app.querySelectorAll('.fdropin,.dragging').forEach(x=>x.classList.remove('fdropin','dragging'))});
-document.addEventListener('drop',e=>{if(dragCard==null)return;const t=e.target.closest?.('[data-fdrop]');const i=dragCard;dragCard=null;e.preventDefault();e.stopImmediatePropagation();app.querySelectorAll('.fdropin,.dragging').forEach(x=>x.classList.remove('fdropin','dragging'));if(t)moveQuiz(i,t.dataset.fdrop)},true);
+document.addEventListener('drop',e=>{if(dragCard==null)return;const t=evEl(e)?.closest('[data-fdrop]');const i=dragCard;dragCard=null;e.preventDefault();e.stopImmediatePropagation();app.querySelectorAll('.fdropin,.dragging').forEach(x=>x.classList.remove('fdropin','dragging'));if(t)moveQuiz(i,t.dataset.fdrop)},true);
 let dragQ=null;
-document.addEventListener('dragstart',e=>{const el=e.target.closest?.('[data-drag]');if(!el||view!=='edit')return;dragQ=el.dataset.drag;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragQ)}catch(x){}el.classList.add('dragging')});
-document.addEventListener('dragover',e=>{if(!dragQ)return;const t=e.target.closest?.('[data-drop]');app.querySelectorAll('.dropin').forEach(x=>x!==t&&x.classList.remove('dropin'));if(!t)return;e.preventDefault();t.classList.add('dropin')});
+document.addEventListener('dragstart',e=>{const el=evEl(e)?.closest('[data-drag]');if(!el||view!=='edit')return;dragQ=el.dataset.drag;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragQ)}catch(x){}el.classList.add('dragging')});
+document.addEventListener('dragover',e=>{if(!dragQ)return;const t=evEl(e)?.closest('[data-drop]');app.querySelectorAll('.dropin').forEach(x=>x!==t&&x.classList.remove('dropin'));if(!t)return;e.preventDefault();t.classList.add('dropin')});
 document.addEventListener('dragend',()=>{dragQ=null;app.querySelectorAll('.dropin,.dragging').forEach(x=>x.classList.remove('dropin','dragging'))});
-document.addEventListener('drop',e=>{if(!dragQ||view!=='edit')return;const t=e.target.closest?.('[data-drop]');const src=dragQ;dragQ=null;if(!t)return;e.preventDefault();e.stopImmediatePropagation();const [r1,i1]=src.split('.').map(Number);let [r2,i2]=t.dataset.drop.split('.').map(Number);
+document.addEventListener('drop',e=>{if(!dragQ||view!=='edit')return;const t=evEl(e)?.closest('[data-drop]');const src=dragQ;dragQ=null;if(!t)return;e.preventDefault();e.stopImmediatePropagation();const [r1,i1]=src.split('.').map(Number);let [r2,i2]=t.dataset.drop.split('.').map(Number);
  const R=ed.d.rounds;if(r1===r2&&(i2===i1||i2===i1+1&&!t.classList.contains('eoq'))){render();return}const [q]=R[r1].qs.splice(i1,1);if(r1===r2&&i1<i2)i2--;R[r2].qs.splice(i2,0,q);ed.tab=r2;ed.qi=i2;ed.meta=false;ed.dirty=true;render()},true);
 document.addEventListener('dragover',e=>{if(view==='lib'&&[...(e.dataTransfer?.types||[])].includes('Files')){e.preventDefault();document.body.classList.add('dropping')}});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dropping')});

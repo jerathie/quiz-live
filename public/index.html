@@ -104,11 +104,11 @@ p.q{max-height:34vh;overflow:auto;overscroll-behavior:contain}p.q.long{font-size
 .icgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.icgrid button{aspect-ratio:1;min-height:0;padding:10px;border-radius:16px;background:#ffffff22;border:2px solid transparent}
 .icgrid button svg{width:70%;height:70%}.icgrid button{display:grid;place-items:center;color:#fff}
 .icgrid button.on{background:var(--tc);border-color:#fff}
-.mine{background:#fff;color:var(--cink);border-radius:18px;padding:14px 16px;text-align:left;margin-top:10px}
-.mine .mh{margin:0;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.6}.mine .mp{font-size:20px;margin:4px 0 8px}
-.mine ol{margin:0;padding:0;list-style:none;max-height:38vh;overflow:auto}.mine li{display:flex;gap:8px;padding:5px 0;border-top:1px solid #0001;font-size:14px;line-height:1.3}
-.mine li span{flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;background:#9aa}
-.mine li.ry span{background:#16B67F}.mine li.rp span{background:#F5A524}.mine li.rn span{background:#E5484D}
+.mysum{background:#fff;color:var(--cink);border-radius:18px;padding:14px 16px;text-align:left;margin-top:10px}
+.mysum .mh{margin:0;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.6}.mysum .mp{font-size:20px;margin:4px 0 8px}
+.mysum ol{margin:0;padding:0;list-style:none;max-height:38vh;overflow:auto}.mysum li{display:flex;gap:8px;padding:5px 0;border-top:1px solid #0001;font-size:14px;line-height:1.3}
+.mysum li span{flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;background:#9aa}
+.mysum li.ry span{background:#16B67F}.mysum li.rp span{background:#F5A524}.mysum li.rn span{background:#E5484D}
 #bet{width:100%;accent-color:#fff;background:transparent;padding:0;min-height:40px}
 </style>
 </head>
@@ -281,7 +281,7 @@ function resScreen(v){if(v.sk)return skRes(v);
  ${v.teamPts!=null?`<div class="tm">${t('teamGot')} ${v.teamPts>=0?'+':''}${v.teamPts}${v.bonus?` · ★ ${t('bonus')}`:''}</div>`:''}
  <p class="tot">${t('total')} <b>${v.total??0}</b>${v.rank?` · <span style="white-space:nowrap">${t('rank')} <b>${v.rank}</b> ${t('of')} ${v.of}</span>`:''}</p></div>`}
 function vib(){}
-function mineCard(m){if(!m||!m.n)return'';return`<div class="mine"><p class="mh">${t('mineTitle')}</p><div class="mp"><b>${m.ok}</b> ${t('of')} ${m.n} ${t('mineOk')}${m.pct!=null?` · <b>${m.pct} %</b>`:''}</div><ol>${m.items.map(i=>`<li class="r${i.r}"><span>${{y:'✓',p:'½',n:'✗','-':'–'}[i.r]}</span>${esc(i.t)}</li>`).join('')}</ol></div>`}
+function mineCard(m){if(!m||!m.n)return'';return`<div class="mysum"><p class="mh">${t('mineTitle')}</p><div class="mp"><b>${m.ok}</b> ${t('of')} ${m.n} ${t('mineOk')}${m.pct!=null?` · <b>${m.pct} %</b>`:''}</div><ol>${m.items.map(i=>`<li class="r${i.r}"><span>${{y:'✓',p:'½',n:'✗','-':'–'}[i.r]}</span>${esc(i.t)}</li>`).join('')}</ol></div>`}
 function endScreen(v){return`<div class="mid"><p class="c mut" style="font-weight:700;letter-spacing:.06em;text-transform:uppercase">${t('final')}</p>${v.rank?`<div class="big" style="font-size:120px">${v.rank}.</div><p class="c">${t('of')} ${v.of}</p>`:''}<p class="c" style="font-size:24px">${t('total')}: <b>${v.total??0}</b></p>${mineCard(v.mine)}</div>`}
 function sendAns(a){if(!view)return;send({t:'answer',qid:view.qid,a});if((view.mode||'once')==='once')answered=view.qid;else if(view.mode==='revise')myAns={qid:view.qid,a};try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}render()}
 app.addEventListener('input',e=>{if(e.target.dataset.gi!=null){(draft.g=draft.g||{})[e.target.dataset.gi]=e.target.value;const n=view.segs.filter(x=>typeof x!=='string').length;const b=app.querySelector('[data-a=sendgap]');if(b)b.disabled=![...Array(n).keys()].every(i=>draft.g[i]!=null&&String(draft.g[i]).trim()!=='');return}if(e.target.id==='bet'){draft.bet=+e.target.value;const o=document.getElementById('betv');if(o)o.textContent=draft.bet;return}if(e.target.dataset.part!=null){(draft.parts=draft.parts||{})[e.target.dataset.part]=e.target.value;const g=app.querySelector('[data-a=sendparts]');if(g)g.disabled=!(view.parts||[]).every(p=>(draft.parts[p.i]||'').trim());return}if(e.target.id==='ta')draft.txt=e.target.value;if(e.target.id==='nm')draft.name=e.target.value;err=''});
