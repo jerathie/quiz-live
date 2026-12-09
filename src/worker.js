@@ -35,13 +35,14 @@ export default {
       const api = id ? `https://itunes.apple.com/lookup?id=${id}&country=DE&entity=song`
         : `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=12&country=DE`;
       try {
-        const r = await fetch(api, { cf: { cacheTtl: 3600, cacheEverything: true } });
+        const r = await fetch(api, { headers: { "User-Agent": "Mozilla/5.0 (QuizLive classroom quiz)", "Accept": "application/json" }, cf: { cacheTtl: 3600, cacheEverything: true } });
+        if (!r.ok) return json({ results: [], error: "itunes " + r.status }, 502);
         const d = await r.json();
         const results = (d.results || []).filter((x) => x.previewUrl && x.wrapperType === "track").map((x) => ({
           id: x.trackId, title: x.trackName, artist: x.artistName, year: String(x.releaseDate || "").slice(0, 4),
           art: String(x.artworkUrl100 || "").replace("100x100", "300x300"), preview: x.previewUrl }));
         return json({ results });
-      } catch (e) { return json({ results: [], error: "search failed" }, 502); }
+      } catch (e) { return json({ results: [], error: "search failed: " + (e && e.message) }, 502); }
     }
     if (url.pathname === "/api/ping") return json({ ok: true, app: "quiz-live", v: 3, staff: !!env.STAFF_CODE });
     return env.ASSETS.fetch(req);
