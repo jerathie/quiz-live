@@ -45,16 +45,37 @@ const LIB={dir:null,needPerm:false,
   this.dir=h;this.needPerm=false;await IDB.set('dir',h)},
  async regrant(){if(!this.dir)return;const p=await this.dir.requestPermission({mode:'readwrite'});this.needPerm=p!=='granted'},
  async forget(){this.dir=null;this.needPerm=false;await IDB.del('dir')},
- async list(){const out=[];
-  if(this.mode==='dir'){for await(const [name,h] of this.dir.entries()){if(h.kind!=='file'||!/\.jsonc?$/i.test(name))continue;try{const q=normQuiz(JSON.parse((await (await h.getFile()).text()).replace(/^\s*\/\/.*$/gm,'')));if(!q.rounds)continue;q._file=name;out.push(q)}catch(e){}}}
-  else{for(const k of await IDB.keys()){if(String(k).startsWith('q:')){const q=await IDB.get(k);if(q)out.push(q)}}}
+ folders:[],
+ async dirAt(path,create){let h=this.dir;for(const p of (path||'').split('/').filter(Boolean))h=await h.getDirectoryHandle(p,{create:!!create});return h},
+ async list(){const out=[],F=new Set();
+  if(this.mode==='dir'){const walk=async(h,path,depth)=>{for await(const [name,x] of h.entries()){
+    if(x.kind==='directory'){if(depth<3&&!name.startsWith('.')){const p=path?path+'/'+name:name;F.add(p);await walk(x,p,depth+1)}continue}
+    if(!/\.jsonc?$/i.test(name))continue;try{const q=normQuiz(JSON.parse((await (await x.getFile()).text()).replace(/^\s*\/\/.*$/gm,'')));if(!q.rounds)continue;q._file=path?path+'/'+name:name;if(path)q.folder=path;else delete q.folder;out.push(q)}catch(e){}}};
+   await walk(this.dir,'',0)}
+  else{for(const k of await IDB.keys()){if(String(k).startsWith('q:')){const q=await IDB.get(k);if(q)out.push(q)}}for(const f of (await IDB.get('folders'))||[])F.add(f)}
+  for(const q of out)if(q.folder){const p=q.folder.split('/');for(let i=1;i<=p.length;i++)F.add(p.slice(0,i).join('/'))}
+  this.folders=[...F].sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:'base',numeric:true}));
   return out.sort((a,b)=>(b.updated||0)-(a.updated||0))},
- async save(q){q.updated=Date.now();const data=clone(q);delete data._file;
-  if(this.mode==='dir'){let name=q._file;if(!name){const base=slug(q.title);name=base+'.json';let k=2;while(await this.exists(name))name=`${base}-${k++}.json`;q._file=name}
-   const fh=await this.dir.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(JSON.stringify(data,null,1));await w.close()}
+ async save(q){q.updated=Date.now();const data=clone(q);delete data._file;if(!data.folder)delete data.folder;
+  if(this.mode==='dir'){const target=q.folder||'';const cur=q._file?q._file.split('/').slice(0,-1).join('/'):null;const dh=await this.dirAt(target,true);
+   let name=q._file&&cur===target?q._file.split('/').pop():null;
+   if(!name){const base=slug(q.title);name=base+'.json';let k=2;while(await this.exists(dh,name))name=`${base}-${k++}.json`}
+   const fh=await dh.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(JSON.stringify(data,null,1));await w.close();
+   if(q._file&&cur!==target){try{await this.removeFile(q._file)}catch(e){}}
+   q._file=target?target+'/'+name:name}
   else await IDB.set('q:'+q.id,data);return q},
- async exists(n){try{await this.dir.getFileHandle(n);return true}catch(e){return false}},
- async remove(q){if(this.mode==='dir'&&q._file)await this.dir.removeEntry(q._file);else await IDB.del('q:'+q.id)}};
+ async exists(dh,n){try{await dh.getFileHandle(n);return true}catch(e){return false}},
+ async removeFile(rel){const p=rel.split('/');const n=p.pop();await (await this.dirAt(p.join('/'))).removeEntry(n)},
+ async remove(q){if(this.mode==='dir'&&q._file)await this.removeFile(q._file);else await IDB.del('q:'+q.id)},
+ async mkFolder(path){path=cleanFolder(path);if(!path)return;if(this.mode==='dir')await this.dirAt(path,true);else{const f=(await IDB.get('folders'))||[];const p=path.split('/');for(let i=1;i<=p.length;i++){const x=p.slice(0,i).join('/');if(!f.includes(x))f.push(x)}await IDB.set('folders',f)}},
+ async rmFolder(path){const sub=this.folders.filter(f=>f===path||f.startsWith(path+'/')).sort((a,b)=>b.length-a.length);
+  if(this.mode==='dir'){for(const f of sub){const p=f.split('/');const n=p.pop();await (await this.dirAt(p.join('/'))).removeEntry(n)}}
+  else await IDB.set('folders',((await IDB.get('folders'))||[]).filter(f=>!sub.includes(f)))},
+ async renameFolder(from,to){to=cleanFolder(to);if(!to||to===from)return;
+  for(const q of quizzes)if(q.folder===from||(q.folder||'').startsWith(from+'/')){q.folder=to+q.folder.slice(from.length);await this.save(q)}
+  for(const f of this.folders)if(f===from||f.startsWith(from+'/'))await this.mkFolder(to+f.slice(from.length));
+  try{await this.rmFolder(from)}catch(e){}}};
+const cleanFolder=f=>String(f||'').split(/[\/\\]/).map(p=>p.replace(/[<>:"|?*\x00-\x1f]/g,'').replace(/^\.+/,'').trim().slice(0,40)).filter(Boolean).slice(0,3).join('/');
 const slug=s=>(s||'quiz').replace(/[^\p{L}\p{N} _-]/gu,'').trim().replace(/\s+/g,'-').slice(0,50)||'quiz';
 
 /*TYPES2*/
@@ -88,7 +109,7 @@ function normQ(c){c=c&&typeof c==='object'?c:{};const type=TYPES[c.type]?c.type:
  return q}
 function normQuiz(z){z=z&&typeof z==='object'?z:{};
  const rounds=(Array.isArray(z.rounds)?z.rounds:[]).map(r=>({id:String(r?.id||uid()),name:String(r?.name??''),...(/^#[0-9a-f]{6}$/i.test(r?.color||'')?{color:r.color}:{}),style:STYLES[r?.style]?r.style:'classic',timer:Number.isFinite(+r?.timer)?Math.max(0,+r.timer):20,qs:(Array.isArray(r?.qs??r?.questions)?(r.qs??r.questions):[]).map(normQ)}));
- return{v:1,id:String(z.id||uid()),title:String(z.title||'Quiz'),subtitle:String(z.subtitle||''),lang:z.lang==='de'?'de':'en',phoneQ:!!z.phoneQ,...(typeof z.cover==='string'&&/^(data:image\/|https?:\/\/)/.test(z.cover)?{cover:z.cover}:{}),updated:+z.updated||0,rounds:rounds.length?rounds:[{id:uid(),name:'',style:'classic',timer:20,qs:[]}],...(z._file?{_file:z._file}:{})}}
+ return{v:1,id:String(z.id||uid()),title:String(z.title||'Quiz'),subtitle:String(z.subtitle||''),lang:z.lang==='de'?'de':'en',phoneQ:!!z.phoneQ,...(typeof z.cover==='string'&&/^(data:image\/|https?:\/\/)/.test(z.cover)?{cover:z.cover}:{}),updated:+z.updated||0,...(cleanFolder(z.folder)?{folder:cleanFolder(z.folder)}:{}),rounds:rounds.length?rounds:[{id:uid(),name:'',style:'classic',timer:20,qs:[]}],...(z._file?{_file:z._file}:{})}}
 
 /* Import: Quiz Live JSON (one quiz or a list) or Quiz Board sets / a whole Quiz Board file */
 function parseImport(txt){txt=String(txt).trim();const m=txt.match(/<script id="game-data" type="application\/json">([\s\S]*?)<\/script>/);if(m)txt=m[1];
@@ -166,8 +187,41 @@ function libHTML(){
  return`<main class="wrap"><div class="hero"><div class="logo"><div class="mk"><i></i><i></i><i></i><i></i></div><h1>Quiz <span>Live</span></h1></div><div class="row"><span class="seg" title="Interface language / Sprache der Oberfläche"><button class="${UI==='en'?'on':''}" data-act="setui" data-l="en">EN</button><button class="${UI==='de'?'on':''}" data-act="setui" data-l="de">DE</button></span><button class="ghost" data-act="guide">Quick start</button><button class="ghost" data-act="settings">Settings</button><button class="ghost" data-act="results">Results</button><button class="ghost" data-act="imp">Import</button><button class="pri" data-act="newquiz">+ New quiz</button></div></div>
  ${G?`<div class="card resume"><div style="flex:1"><h3>Game in progress · <span translate="no">${esc(G.quiz.title)}</span></h3><p class="small" style="margin:0">PIN ${esc(G.pin)} · ${Object.keys(G.players).length} players</p></div><button data-act="resumegame">Resume ▸</button><button class="ghost" data-act="endgame">End game</button></div>`:''}
  <div class="store">${st}<span style="margin-left:auto"></span>${srv}</div>
- <div class="libs">${quizzes.length?quizzes.map((q,i)=>{const n=q.rounds.reduce((a,r)=>a+r.qs.length,0);return`<section class="card qcard">${q.cover?`<div class="qthumb" style="background-image:url('${esc(q.cover)}')"></div>`:''}<div class="band">${q.rounds.map((r,ri)=>`<i style="background:${rColor(r,ri)}"></i>`).join('')}</div><div class="in"><h3 translate="no">${esc(q.title)}</h3><p class="small" style="margin:0"><span translate="no">${esc(q.subtitle||'')}${q.subtitle?' · ':''}</span>${q.rounds.length} round${q.rounds.length>1?'s':''} · ${n} question${n===1?'':'s'} · ${q.lang.toUpperCase()}</p>
-  <div class="row">${CFG.server?`<button class="pri" data-act="play" data-i="${i}" ${n?'':'disabled'}>▶ Play</button><button data-act="demo" data-i="${i}" ${n?'':'disabled'} title="Try it with simulated students — no server needed">Demo</button>`:`<button class="pri" data-act="demo" data-i="${i}" ${n?'':'disabled'} title="Simulated students — no server needed">▶ Demo</button><button data-act="play" data-i="${i}" ${n?'':'disabled'} title="Needs your game server (Settings)">Play live</button>`}<button data-act="edit" data-i="${i}">Edit</button><button class="ghost" data-act="dupe" data-i="${i}">Duplicate</button><button class="ghost" data-act="export" data-i="${i}">Export</button><button class="ghost" data-act="del" data-i="${i}">Delete</button></div></div></section>`}).join(''):`<div class="card empty">No quizzes yet. Create one, import a Quiz Live / Quiz Board file — or <button class="pri" data-act="addsample" style="margin-left:6px">Add the sample quiz</button></div>`}</div></main>`}
+ ${libBody()}</main>`}
+const LV={f:lsGet('ql-libf',''),q:'',sort:lsGet('ql-sort','new')};
+const fold=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss');
+function quizHay(q){if(!q._hay)q._hay=fold([q.title,q.subtitle,q.folder,...q.rounds.flatMap(r=>[r.name,...r.qs.flatMap(x=>[x.q,x.text,x.song&&x.song.title,...(x.options||[]).map(o=>o&&o.x),...(x.answers||[])])])].filter(Boolean).join(' \u0001 '));return q._hay}
+function libList(){const words=fold(LV.q).split(/\s+/).filter(Boolean);let L=quizzes.map((q,i)=>[q,i]);
+ if(words.length)L=L.filter(([q])=>{const h=quizHay(q);return words.every(w=>h.includes(w))});
+ else if(LV.f)L=L.filter(([q])=>q.folder===LV.f||(q.folder||'').startsWith(LV.f+'/'));
+ if(LV.sort==='az')L.sort((a,b)=>a[0].title.localeCompare(b[0].title,undefined,{sensitivity:'base',numeric:true}));
+ return L}
+const fCount=f=>quizzes.filter(q=>q.folder===f||(q.folder||'').startsWith(f+'/')).length;
+function folderSide(){const F=LIB.folders;
+ return`<aside class="fside" aria-label="Folders"><div class="frow${!LV.f&&!LV.q?' on':''}" role="button" tabindex="0" data-act="lfold" data-f="" data-fdrop="">🗂 <b>All quizzes</b><span class="small">${quizzes.length}</span></div>
+ ${F.map(f=>{const d=f.split('/').length-1,nm=f.split('/').pop();return`<div class="frow${LV.f===f&&!LV.q?' on':''}" style="padding-left:${12+d*16}px" role="button" tabindex="0" data-act="lfold" data-f="${esc(f)}" data-fdrop="${esc(f)}" title="${esc(f)}">📁 <b translate="no">${esc(nm)}</b><span class="small">${fCount(f)}</span></div>`}).join('')}
+ <div class="fadd" role="button" tabindex="0" data-act="lnewf">+ ${LV.f?'Subfolder':'New folder'}</div>
+ ${LV.f&&!LV.q?`<div class="fact"><button class="ghost" data-act="lrenf">Rename</button><button class="ghost" data-act="ldelf">Delete folder</button></div>`:''}
+ ${F.length?'':`<p class="small fhint">Folders keep quizzes apart — e.g. Englisch › 9e, Kunst › Q1.</p>`}
+ <p class="small fhint">Drag a quiz onto a folder to move it.</p></aside>`}
+function cardHTML(q,i){const n=q.rounds.reduce((a,r)=>a+r.qs.length,0);const showF=q.folder&&(LV.q||q.folder!==LV.f);
+ return`<section class="card qcard" draggable="true" data-qdrag="${i}">${q.cover?`<div class="qthumb" style="background-image:url('${esc(q.cover)}')"></div>`:''}<div class="band">${q.rounds.map((r,ri)=>`<i style="background:${rColor(r,ri)}"></i>`).join('')}</div><div class="in">${showF?`<span class="fchip" translate="no">📁 ${esc(q.folder.replace(/\//g,' › '))}</span>`:''}<h3 translate="no">${esc(q.title)}</h3><p class="small" style="margin:0"><span translate="no">${esc(q.subtitle||'')}${q.subtitle?' · ':''}</span>${q.rounds.length} round${q.rounds.length>1?'s':''} · ${n} question${n===1?'':'s'} · ${q.lang.toUpperCase()}</p>
+  <div class="row">${CFG.server?`<button class="pri" data-act="play" data-i="${i}" ${n?'':'disabled'}>▶ Play</button><button data-act="demo" data-i="${i}" ${n?'':'disabled'} title="Try it with simulated students — no server needed">Demo</button>`:`<button class="pri" data-act="demo" data-i="${i}" ${n?'':'disabled'} title="Simulated students — no server needed">▶ Demo</button><button data-act="play" data-i="${i}" ${n?'':'disabled'} title="Needs your game server (Settings)">Play live</button>`}<button data-act="edit" data-i="${i}">Edit</button><button class="ghost" data-act="dupe" data-i="${i}">Duplicate</button><button class="ghost" data-act="lmove" data-i="${i}">Move…</button><button class="ghost" data-act="export" data-i="${i}">Export</button><button class="ghost" data-act="del" data-i="${i}">Delete</button></div></div></section>`}
+function cardsHTML(){if(!quizzes.length)return`<div class="card empty">No quizzes yet. Create one, import a Quiz Live / Quiz Board file — or <button class="pri" data-act="addsample" style="margin-left:6px">Add the sample quiz</button></div>`;
+ const L=libList();if(!L.length)return LV.q?`<div class="card empty">Nothing found for “<span translate="no">${esc(LV.q)}</span>”.</div>`:`<div class="card empty">No quizzes in this folder yet. <button class="pri" data-act="newquiz" style="margin-left:6px">+ New quiz here</button></div>`;
+ return L.map(([q,i])=>cardHTML(q,i)).join('')}
+function libBody(){if(LV.f&&!LIB.folders.includes(LV.f))LV.f='';
+ const where=LV.q?`<b>${libList().length}</b> found in all folders`:LV.f?`<span translate="no">${esc(LV.f.replace(/\//g,' › '))}</span>`:'All quizzes';
+ return`<div class="lib2">${folderSide()}<div><div class="lbar"><input type="search" id="libsearch" data-libsearch="1" placeholder="Search titles, questions and answers…" value="${esc(LV.q)}" autocomplete="off"><select data-libsort="1" aria-label="Sort"><option value="new"${LV.sort==='new'?' selected':''}>Recently edited</option><option value="az"${LV.sort==='az'?' selected':''}>Title A–Z</option></select></div>
+ <p class="small lwhere" id="lwhere">${where}</p><div class="libs" id="libs">${cardsHTML()}</div></div></div>`}
+function refreshCards(){const c=$('#libs'),w=$('#lwhere');if(!c){render();return}c.innerHTML=cardsHTML();if(w)w.innerHTML=LV.q?`<b>${libList().length}</b> found in all folders`:LV.f?`<span translate="no">${esc(LV.f.replace(/\//g,' › '))}</span>`:'All quizzes';const s=$('.fside');if(s)s.outerHTML=folderSide()}
+function folderModal(title,val,cb,okLabel){modal=`<div class="mbg"><div class="mod"><h3>${esc(title)}</h3><label><span class="lbl">Name</span><input id="fname" value="${esc(val||'')}" maxlength="40" autocomplete="off"></label><p class="small">Tip: “Englisch/9e” creates a folder inside a folder.</p><div class="row"><button class="pri" data-act="fok">${esc(okLabel||'Create')}</button><button data-act="mclose">Cancel</button></div></div></div>`;folderModal.cb=cb;render();setTimeout(()=>{const i=$('#fname');i?.focus();i?.select()},30)}
+function moveModal(i){const q=quizzes[i];const opts=[['',' All quizzes (no folder)'],...LIB.folders.map(f=>[f,f.replace(/\//g,' › ')])];
+ modal=`<div class="mbg"><div class="mod"><h3>Move “<span translate="no">${esc(q.title)}</span>”</h3><div class="mvlist">${opts.map(([f,l])=>`<label class="chk"><input type="radio" name="mvf" value="${esc(f)}" ${(q.folder||'')===f?'checked':''}><span translate="${f?'no':'yes'}">${f?'📁 ':'🗂'}${esc(l)}</span></label>`).join('')}</div>
+ <label><span class="lbl">…or a new folder</span><input id="mvnew" placeholder="e.g. Englisch/9e" maxlength="80" autocomplete="off"></label><div class="row"><button class="pri" data-act="mvok" data-i="${i}">Move</button><button data-act="mclose">Cancel</button></div></div></div>`;render()}
+async function moveQuiz(i,f){const q=quizzes[i];if(!q)return;f=cleanFolder(f);if((q.folder||'')===f)return;if(f)q.folder=f;else delete q.folder;delete q._hay;
+ try{if(f)await LIB.mkFolder(f);await LIB.save(q);await loadLib();toast(f?`Moved to ${f.replace(/\//g,' › ')}`:'Moved to All quizzes')}catch(e){toast('Could not move that quiz')}}
+
 
 /* =================== EDITOR =================== */
 function openEditor(q){ed={d:clone(q),tab:0,qi:q.rounds[0]&&q.rounds[0].qs.length?0:-1,meta:false,dirty:false,multi:{}};view='edit';render();window.scrollTo(0,0)}
@@ -754,11 +808,16 @@ const GUIDE_EN=`<h4>1 · Try it</h4><p>Click <b>Demo</b> on any quiz: simulated 
 <h4>6 · Data protection</h4><p>Quizzes and results stay in your browser. During a game only the names and answers typed in pass through the game server; the room is deleted afterwards. Let students use first names or nicknames — for graded games, first name + initial.</p>`;
 function guideModal(l){l=l||UI;lsSet('ql-guidelang',l);lsSet('ql-seen',1);
  modal=`<div class="mbg"><div class="mod wide guide" translate="no"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${l==='de'?'Kurzanleitung':'Quick start'}</h3><span class="seg"><button class="${l==='de'?'on':''}" data-act="guide" data-l="de">Deutsch</button><button class="${l==='en'?'on':''}" data-act="guide" data-l="en">English</button></span></div>${l==='de'?GUIDE_DE:GUIDE_EN}<div class="row"><button class="pri" data-act="mclose">${l==='de'?'Los geht’s':'Got it'}</button></div></div></div>`;render()}
-async function importFiles(files){let n=0,bad=[];for(const f of files){try{const qs=parseImport(await f.text());for(const q of qs){await LIB.save(q);n++}}catch(e){bad.push(f.name)}}
+async function importFiles(files){let n=0,bad=[];for(const f of files){try{const qs=parseImport(await f.text());for(const q of qs){if(LV.f&&!q.folder&&!LV.q)q.folder=LV.f;await LIB.save(q);n++}}catch(e){bad.push(f.name)}}
  modal=null;await loadLib();render();toast(n?`Imported ${n} quiz${n===1?'':'zes'}${bad.length?' · could not read: '+bad.join(', '):''}`:'Could not read '+bad.join(', '))}
 /* keep the projector laptop awake while a game is on screen */
 const WAKE={l:null,async sync(){try{const want=view==='game'&&!document.hidden&&'wakeLock' in navigator;if(want&&!this.l){this.l=await navigator.wakeLock.request('screen');this.l.addEventListener('release',()=>{this.l=null})}else if(!want&&this.l){const l=this.l;this.l=null;await l.release()}}catch(e){}}};
 document.addEventListener('visibilitychange',()=>WAKE.sync());setInterval(()=>WAKE.sync(),5000);
+let dragCard=null;
+document.addEventListener('dragstart',e=>{const c=e.target.closest?.('[data-qdrag]');if(!c||view!=='lib')return;dragCard=+c.dataset.qdrag;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain','quiz')}catch(x){}c.classList.add('dragging')});
+document.addEventListener('dragover',e=>{if(dragCard==null)return;const t=e.target.closest?.('[data-fdrop]');app.querySelectorAll('.fdropin').forEach(x=>x!==t&&x.classList.remove('fdropin'));if(!t)return;e.preventDefault();e.stopImmediatePropagation();t.classList.add('fdropin')},true);
+document.addEventListener('dragend',()=>{dragCard=null;app.querySelectorAll('.fdropin,.dragging').forEach(x=>x.classList.remove('fdropin','dragging'))});
+document.addEventListener('drop',e=>{if(dragCard==null)return;const t=e.target.closest?.('[data-fdrop]');const i=dragCard;dragCard=null;e.preventDefault();e.stopImmediatePropagation();app.querySelectorAll('.fdropin,.dragging').forEach(x=>x.classList.remove('fdropin','dragging'));if(t)moveQuiz(i,t.dataset.fdrop)},true);
 let dragQ=null;
 document.addEventListener('dragstart',e=>{const el=e.target.closest?.('[data-drag]');if(!el||view!=='edit')return;dragQ=el.dataset.drag;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragQ)}catch(x){}el.classList.add('dragging')});
 document.addEventListener('dragover',e=>{if(!dragQ)return;const t=e.target.closest?.('[data-drop]');app.querySelectorAll('.dropin').forEach(x=>x!==t&&x.classList.remove('dropin'));if(!t)return;e.preventDefault();t.classList.add('dropin')});
@@ -768,13 +827,21 @@ document.addEventListener('drop',e=>{if(!dragQ||view!=='edit')return;const t=e.t
 document.addEventListener('dragover',e=>{if(view==='lib'&&[...(e.dataTransfer?.types||[])].includes('Files')){e.preventDefault();document.body.classList.add('dropping')}});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dropping')});
 document.addEventListener('drop',e=>{document.body.classList.remove('dropping');if(view!=='lib'||!e.dataTransfer?.files?.length)return;e.preventDefault();importFiles([...e.dataTransfer.files].filter(f=>/\.(json|jsonc|html?|txt)$/i.test(f.name)))});
-async function doImport(txt){try{const qs=parseImport(txt);for(const q of qs)await LIB.save(q);modal=null;await loadLib();toast('Imported '+qs.length)}catch(e){const p=$('#imperr');if(p)p.textContent='Could not read that — check the format.'}}
+async function doImport(txt){try{const qs=parseImport(txt);for(const q of qs){if(LV.f&&!q.folder&&!LV.q)q.folder=LV.f;await LIB.save(q)}modal=null;await loadLib();toast('Imported '+qs.length)}catch(e){const p=$('#imperr');if(p)p.textContent='Could not read that — check the format.'}}
 function ask(msg,fn,yes='Yes'){modal=`<div class="mbg"><div class="mod" role="alertdialog"><h3>${esc(msg)}</h3><div class="row"><button class="pri" data-act="myes">${esc(yes)}</button><button data-act="mclose">Cancel</button></div></div></div>`;ask.fn=fn;render()}
 
 /* =================== ACTIONS =================== */
 const A={
- newquiz(){openEditor(normQuiz({title:UI==='de'?'Neues Quiz':'New quiz',lang:UI,rounds:[{name:'',style:'classic',timer:20,qs:[newQ('choice',UI)]}]}))},
+ newquiz(){openEditor(normQuiz({title:UI==='de'?'Neues Quiz':'New quiz',lang:UI,folder:LV.q?'':LV.f,rounds:[{name:'',style:'classic',timer:20,qs:[newQ('choice',UI)]}]}))},
  setui(d){setUI(d.l)},
+ lfold(d){LV.f=d.f||'';LV.q='';lsSet('ql-libf',LV.f);render()},
+ lnewf(){const base=LV.q?'':LV.f;folderModal(base?`New folder in ${base.replace(/\//g,' › ')}`:'New folder','',async n=>{const p=cleanFolder(base?base+'/'+n:n);if(!p)return;await LIB.mkFolder(p);LV.f=p;LV.q='';lsSet('ql-libf',p);await loadLib()})},
+ lrenf(){const f=LV.f,nm=f.split('/').pop(),par=f.split('/').slice(0,-1).join('/');folderModal('Rename folder',nm,async n=>{const to=cleanFolder(par?par+'/'+n:n);if(!to||to===f)return;await LIB.renameFolder(f,to);LV.f=to;lsSet('ql-libf',to);await loadLib()},'Rename')},
+ ldelf(){const f=LV.f,n=fCount(f);if(n){toast(`This folder still has ${n} quiz${n>1?'zes':''} — move or delete ${n>1?'them':'it'} first`);return}
+  ask(`Delete the empty folder “${f.replace(/\//g,' › ')}”?`,async()=>{try{await LIB.rmFolder(f)}catch(e){toast('The folder could not be deleted — it may contain other files')}LV.f=f.split('/').slice(0,-1).join('/');lsSet('ql-libf',LV.f);await loadLib()},'Delete')},
+ lmove(d){moveModal(+d.i)},
+ async mvok(d){const nw=$('#mvnew')?.value.trim();const sel=document.querySelector('input[name=mvf]:checked');const f=nw?cleanFolder(nw):(sel?sel.value:'');modal=null;await moveQuiz(+d.i,f)},
+ async fok(){const v=$('#fname')?.value.trim();const cb=folderModal.cb;modal=null;if(v&&cb)await cb(v);render()},
  imp(){impModal()},impdo(){doImport($('#impt').value)},
  settings(){openSettings()},
  async srvtest(){const v=$('#srv').value.trim().replace(/\/$/,'');const m=$('#srvmsg');m.textContent='Testing…';try{const r=await fetch(v+'/api/ping');const j=await r.json();m.textContent=j.app==='quiz-live'?'✓ Connected.':'That server is not a Quiz Live server.'}catch(e){m.textContent='✗ Could not reach it.'}},
@@ -787,9 +854,9 @@ const A={
  play(d){openSetup(quizzes[+d.i])},
  demo(d){openSetup(quizzes[+d.i],true)},
  todemo(){modal=null;SU.demo=true;render()},
- async addsample(){const q=normQuiz({...SAMPLE,id:uid()});await LIB.save(q);await loadLib()},
+ async addsample(){const q=normQuiz({...SAMPLE,id:uid(),folder:LV.f});await LIB.save(q);await loadLib()},
  edit(d){openEditor(quizzes[+d.i])},
- async dupe(d){const q=clone(quizzes[+d.i]);q.id=uid();delete q._file;q.title+=' (copy)';await LIB.save(q);await loadLib()},
+ async dupe(d){const q=clone(quizzes[+d.i]);q.id=uid();delete q._file;delete q._hay;q.title+=' (copy)';await LIB.save(q);await loadLib()},
  export(d){const q=clone(quizzes[+d.i]);delete q._file;download(slug(q.title)+'.json',JSON.stringify(q,null,1),'application/json')},
  del(d){const q=quizzes[+d.i];ask(`Delete “${q.title}”?`,async()=>{await LIB.remove(q);await loadLib()},'Delete')},
  // editor
@@ -916,6 +983,7 @@ async function saveEd(){const q=cleanQuiz(ed.d);q._file=ed.d._file;await LIB.sav
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const f=A[b.dataset.act];if(f){e.preventDefault();f(b.dataset,b,e)}});
 document.addEventListener('input',e=>{const el=e.target,d=el.dataset;
+ if(d.libsearch){LV.q=el.value;clearTimeout(LV.t);LV.t=setTimeout(refreshCards,120);return}
  if(el.id==='vol'){CFG.vol=+el.value;if(MASTER)MASTER.gain.value=CFG.vol}
  if(el.id==='mvol'){CFG.mvol=+el.value;lsSet('ql-cfg',CFG);if(MUSIC)try{MUSIC.g.gain.setValueAtTime(CFG.mvol,ac().currentTime)}catch(e){}}
  if(view==='edit'&&d.slash){setPath(ed.d,d.slash,el.value.split('/').map(x=>x.trim()).filter(Boolean));ed.dirty=true;refreshSide();return}
@@ -925,6 +993,7 @@ document.addEventListener('input',e=>{const el=e.target,d=el.dataset;
  if(view==='edit'&&d.lines){setPath(ed.d,d.lines,el.value.split('\n').map(s=>s.trim()).filter(Boolean));ed.dirty=true;refreshSide();return}
  if(view==='setup'&&d.tn!=null){SU.names[+d.tn]=el.value;return}});
 document.addEventListener('change',e=>{const el=e.target,d=el.dataset;
+ if(d.libsort){LV.sort=el.value;lsSet('ql-sort',LV.sort);refreshCards();return}
  if(view==='setup'&&d.su){SU[d.su]=el.type==='checkbox'?el.checked:el.type==='number'?Math.max(0,Math.min(30,+el.value||0)):el.value;render();return}
  if(el.id==='impf'&&el.files.length){importFiles([...el.files]);return}
  if(el.id==='vol'){CFG.vol=+el.value;lsSet('ql-cfg',CFG);if(MASTER)MASTER.gain.value=CFG.vol;return}
@@ -945,7 +1014,10 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;
  if(d.img&&el.files[0]){const f=el.files[0];shrinkImage(f,1400,u=>{const q=getPath(ed.d,d.img);q.image=u;if(q.type==='hotspot')shrink2(f,640,.68,(pu,w,h)=>{q.phoneImg=pu;q.ar=h/w;ed.dirty=true;render()});ed.dirty=true;render()});return}
  if(d.oimg&&el.files[0]){shrinkImage(el.files[0],700,u=>{getPath(ed.d,d.oimg).options[+d.o].img=u;ed.dirty=true;render()});return}
  if(d.aud&&el.files[0]){const f=el.files[0];if(f.size>6e6){toast('Audio file is large ('+(f.size/1e6).toFixed(1)+' MB) — a short clip works best');}const r=new FileReader();r.onload=()=>{getPath(ed.d,d.aud).audio=r.result;ed.dirty=true;render()};r.readAsDataURL(f);return}});
-document.addEventListener('keydown',e=>{if(modal){if(e.key==='Escape')A.mclose();return}
+document.addEventListener('keydown',e=>{if(modal){if(e.key==='Escape')A.mclose();else if(e.key==='Enter'&&(e.target.id==='fname'||e.target.id==='mvnew')){e.preventDefault();const b=document.querySelector('[data-act=fok],[data-act=mvok]');b&&b.click()}return}
+ if(view==='lib'&&e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();$('#libsearch')?.focus();return}
+ if(view==='lib'&&e.key==='Escape'&&e.target.id==='libsearch'&&LV.q){LV.q='';e.target.value='';refreshCards();return}
+ if(view==='lib'&&(e.key==='Enter'||e.key===' ')&&e.target.matches?.('[role=button][data-act]')){e.preventDefault();e.target.click();return}
  if(view==='edit'&&ed&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(ed.qi<0&&e.key==='ArrowDown'&&ed.d.rounds[ed.tab].qs.length){ed.qi=0;ed.meta=false;render();eoScroll();return}A.enav({d:e.key==='ArrowDown'?1:-1});return}
   if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[role=button][data-act]')){e.preventDefault();e.target.click();return}}
  if(view!=='game'||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
@@ -962,5 +1034,5 @@ window.addEventListener('beforeunload',e=>{if(view==='edit'&&ed?.dirty){e.preven
 window.addEventListener('focus',async()=>{if(view==='lib'&&!modal&&LIB.mode==='dir'){await loadLib();render()}});
 (async()=>{await LIB.init();if(!lsGet('ql-seen',0)&&/^https?:$/.test(location.protocol)&&!/claudeusercontent|claude\.ai/.test(location.host))setTimeout(()=>{if(!modal)guideModal()},600);await loadCustomSounds();try{G=await IDB.get('game')||null}catch(e){G=null}if(G&&G.demo){G=null;IDB.del('game')}if(G){if(!G.steps)G.steps=steps();SL=G.quiz.lang;if(G.timer)G.timer.run=false}await loadLib();render();if(G)connect()})();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-window.__QL={get G(){return G},get AUD(){return AUD},A,result,totals,getBuf,grade:(q,a)=>grade(q,a),resultsCSV,gradeTable};
+window.__QL={get G(){return G},LIB,loadLib,get quizzes(){return quizzes},get AUD(){return AUD},A,result,totals,getBuf,grade:(q,a)=>grade(q,a),resultsCSV,gradeTable};
 })();

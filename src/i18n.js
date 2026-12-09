@@ -18,6 +18,12 @@ const DE={
 'No quizzes yet. Create one, import a Quiz Live / Quiz Board file — or':'Noch keine Quizze. Erstelle eines, importiere eine Quiz-Live- oder Quiz-Board-Datei – oder','Add the sample quiz':'füge das Beispiel-Quiz hinzu',
 'Resume ▸':'Fortsetzen ▸','End game':'Spiel beenden','Game in progress ·':'Laufendes Spiel ·',
 'Tip: in Chrome/Edge, “Save quizzes in a folder on this laptop…” lets you pick e.g. your Quiz Live folder – a “Quiz Library” folder is created inside, every quiz is saved there as a file, and new files in it show up automatically.':'Tipp: In Chrome/Edge kannst du mit „Quizze in einem Ordner auf diesem Laptop speichern …“ z. B. deinen Quiz-Live-Ordner wählen – darin entsteht ein Ordner „Quiz Library“, jedes Quiz wird dort als Datei gespeichert, und neue Dateien darin erscheinen automatisch.',
+// folders & search
+'Folders':'Ordner','All quizzes':'Alle Quizze','+ New folder':'+ Neuer Ordner','+ Subfolder':'+ Unterordner','New folder':'Neuer Ordner','Rename':'Umbenennen','Rename folder':'Ordner umbenennen','Delete folder':'Ordner löschen','Create':'Anlegen','Name':'Name','Move':'Verschieben','Move…':'Verschieben …',
+'Folders keep quizzes apart — e.g. Englisch › 9e, Kunst › Q1.':'Ordner halten Quizze auseinander – z. B. Englisch › 9e, Kunst › Q1.','Drag a quiz onto a folder to move it.':'Ziehe ein Quiz auf einen Ordner, um es zu verschieben.',
+'Tip: “Englisch/9e” creates a folder inside a folder.':'Tipp: „Englisch/9e“ legt einen Ordner in einem Ordner an.','Search titles, questions and answers…':'Titel, Fragen und Antworten durchsuchen …','Sort':'Sortieren','Recently edited':'Zuletzt bearbeitet','Title A–Z':'Titel A–Z',
+'No quizzes in this folder yet.':'In diesem Ordner sind noch keine Quizze.','+ New quiz here':'+ Neues Quiz hier','All quizzes (no folder)':'Alle Quizze (kein Ordner)','…or a new folder':'… oder ein neuer Ordner','e.g. Englisch/9e':'z. B. Englisch/9e',
+'Moved to All quizzes':'Nach „Alle Quizze“ verschoben','Could not move that quiz':'Das Quiz konnte nicht verschoben werden','The folder could not be deleted — it may contain other files':'Der Ordner konnte nicht gelöscht werden – vielleicht liegen andere Dateien darin',
 // import
 'Paste JSON — a Quiz Live quiz, or Quiz Board sets':'JSON einfügen – ein Quiz-Live-Quiz oder Quiz-Board-Sets','…or choose quiz files (.json / Quiz Board .html) — several at once work, or just drag them into the window':'… oder Quiz-Dateien wählen (.json / Quiz-Board-.html) – auch mehrere auf einmal, oder einfach ins Fenster ziehen',
 'Make a quiz with AI:':'Quiz mit KI erstellen:','Copy AI instructions':'KI-Anleitung kopieren','— paste them into Copilot, ChatGPT etc., add your topic, and paste the answer above.':'– in Copilot, ChatGPT o. Ä. einfügen, Thema dazuschreiben und die Antwort oben einfügen.',
@@ -154,6 +160,9 @@ const DE_RX=[
  [/^Reset “(.*)” to “(.*)”\?$/,'„$1“ auf „$2“ zurücksetzen?'],
  [/^Audio file is large \((.*) MB\) — a short clip works best$/,'Audiodatei ist groß ($1 MB) – ein kurzer Clip ist besser'],[/^That file is too large \((.*) MB\) — use a shorter clip$/,'Die Datei ist zu groß ($1 MB) – nimm einen kürzeren Clip'],
  [/^PIN (\S+) · /,'PIN $1 · '],
+ [/^(\d+) found in all folders$/,'$1 gefunden in allen Ordnern'],[/^found in all folders$/,'gefunden in allen Ordnern'],[/^New folder in (.*)$/,'Neuer Ordner in $1'],[/^Moved to (.*)$/,'Verschoben nach $1'],[/^Move “$/,'„'],[/^”$/,'“ verschieben'],
+ [/^Nothing found for “$/,'Nichts gefunden für „'],[/^Delete the empty folder “(.*)”\?$/,'Leeren Ordner „$1“ löschen?'],
+ [/^This folder still has (\d+) quiz(?:zes)? — move or delete (?:them|it) first$/,'In diesem Ordner liegen noch $1 Quiz(ze) – verschiebe oder lösche sie zuerst'],
 ];
 let UI=lsGet('ql-ui','en');
 function trS(s,lang){if(lang!=='de')return s;const k=s.trim();if(!k||!/[A-Za-z]/.test(k))return s;
