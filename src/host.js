@@ -440,9 +440,10 @@ function mineViews(){const {Q,ents}=gradeTable();const by={};ents.forEach(e=>{by
 
 /* ---- songs: Apple Music 30-second previews (via the game server, or directly as fallback) ---- */
 const songUI={};
-async function fetchSong(o){const qs=o.id?'id='+encodeURIComponent(o.id):'q='+encodeURIComponent(o.q);
+async function fetchSong(o){const direct=await songJSONP(o);if(direct.length)return direct;const qs=o.id?'id='+encodeURIComponent(o.id):'q='+encodeURIComponent(o.q);
  if(CFG.server){try{const r=await fetch(CFG.server.replace(/\/$/,'')+'/api/song?'+qs);if(r.ok){const d=await r.json();return d.results||[]}}catch(e){}}
- return new Promise(res=>{const cb='__qls'+Math.random().toString(36).slice(2);const sc=document.createElement('script');const done=v=>{try{delete window[cb];sc.remove()}catch(e){}res(v)};
+ return[]}
+function songJSONP(o){return new Promise(res=>{const cb='__qls'+Math.random().toString(36).slice(2);const sc=document.createElement('script');const done=v=>{try{delete window[cb];sc.remove()}catch(e){}res(v)};
   window[cb]=d=>done((d.results||[]).filter(x=>x.previewUrl).map(x=>({id:x.trackId,title:x.trackName,artist:x.artistName,year:String(x.releaseDate||'').slice(0,4),art:String(x.artworkUrl100||'').replace('100x100','300x300'),preview:x.previewUrl})));
   sc.onerror=()=>done([]);setTimeout(()=>done([]),8000);
   sc.src=(o.id?'https://itunes.apple.com/lookup?id='+encodeURIComponent(o.id)+'&entity=song':'https://itunes.apple.com/search?term='+encodeURIComponent(o.q)+'&media=music&entity=song&limit=12')+'&country=DE&callback='+cb;document.head.appendChild(sc)})}
