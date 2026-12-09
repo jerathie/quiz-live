@@ -544,6 +544,7 @@ function resultViews(qid){const {pp,tp}=result(qid);const rk=ranking();const {pt
   if(G.mode==='solo'){v.total=pt[pid]||0;v.rank=placeOf(rk,pid);v.of=rk.length}
   else{v.total=tt[p.team]||0;v.rank=placeOf(rk,p.team);v.of=rk.length;if(G.mode==='teams'&&tp[p.team]){v.teamPts=tp[p.team].pts;v.bonus=tp[p.team].bonus}if(G.mode==='device'){v.pts=mine?mine.pts:null}}
   const qq=(()=>{const pos=qid.slice(qid.lastIndexOf('@')+1).split('.').map(Number);return G.quiz.rounds[pos[0]].qs[pos[1]]})();
+  if(G.mode==='teams'&&['list','relay','task','race'].includes(qq.type))v.pts=null; // team task: only the team's points mean something
   if(qq.type==='sketch'||qq.type==='argue'){const st=skStats(qid);v.sk={kind:qq.type,drew:!!(G.ans[qid]||{})[pid],voted:st.voted,place:st.place[pid],likes:st.votes[pid]||0,marked:!!((G.acc[qid]||{})['p:'+pid])}}
   per[pid]=v}return per}
 function endViews(){const rk=ranking();const {pt,tt}=totals();const per={};for(const [pid,p] of Object.entries(G.players)){const id=G.mode==='solo'?pid:p.team;per[pid]={rank:placeOf(rk,id),of:rk.length,total:G.mode==='solo'?(pt[pid]||0):(tt[p.team]||0)}}const mv=mineViews();for(const k in per)if(mv[k])per[k].mine=mv[k].mine;return per}
@@ -754,6 +755,9 @@ function guideModal(l){l=l||lsGet('ql-guidelang',navigator.language.startsWith('
  modal=`<div class="mbg"><div class="mod wide guide"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${l==='de'?'Kurzanleitung':'Quick start'}</h3><span class="seg"><button class="${l==='de'?'on':''}" data-act="guide" data-l="de">Deutsch</button><button class="${l==='en'?'on':''}" data-act="guide" data-l="en">English</button></span></div>${l==='de'?GUIDE_DE:GUIDE_EN}<div class="row"><button class="pri" data-act="mclose">${l==='de'?'Los geht’s':'Got it'}</button></div></div></div>`;render()}
 async function importFiles(files){let n=0,bad=[];for(const f of files){try{const qs=parseImport(await f.text());for(const q of qs){await LIB.save(q);n++}}catch(e){bad.push(f.name)}}
  modal=null;await loadLib();render();toast(n?`Imported ${n} quiz${n===1?'':'zes'}${bad.length?' · could not read: '+bad.join(', '):''}`:'Could not read '+bad.join(', '))}
+/* keep the projector laptop awake while a game is on screen */
+const WAKE={l:null,async sync(){try{const want=view==='game'&&!document.hidden&&'wakeLock' in navigator;if(want&&!this.l){this.l=await navigator.wakeLock.request('screen');this.l.addEventListener('release',()=>{this.l=null})}else if(!want&&this.l){const l=this.l;this.l=null;await l.release()}}catch(e){}}};
+document.addEventListener('visibilitychange',()=>WAKE.sync());setInterval(()=>WAKE.sync(),5000);
 let dragQ=null;
 document.addEventListener('dragstart',e=>{const el=e.target.closest?.('[data-drag]');if(!el||view!=='edit')return;dragQ=el.dataset.drag;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragQ)}catch(x){}el.classList.add('dragging')});
 document.addEventListener('dragover',e=>{if(!dragQ)return;const t=e.target.closest?.('[data-drop]');app.querySelectorAll('.dropin').forEach(x=>x!==t&&x.classList.remove('dropin'));if(!t)return;e.preventDefault();t.classList.add('dropin')});
