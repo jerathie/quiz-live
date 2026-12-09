@@ -1026,8 +1026,12 @@ function cleanQuiz(d){const q=normQuiz(d);q.rounds.forEach(r=>r.qs.forEach(x=>{i
 
 /* =================== GAME SETUP =================== */
 function openSetup(q,demo=false){const last=lsGet('ql-setup',{});const lang=q.lang;
- SU={demo,pace:last.pace||'q',bots:last.bots||8,quiz:clone(q),mode:last.mode||'teams',nteams:last.nteams||4,names:last.names||[],icons:last.icons||ICON_KEYS.slice(0,6),assign:last.assign||'choose',selfname:last.selfname,bonus:last.bonus??true,sound:last.sound??true,music:last.music??true,auto:last.auto??true,phoneQ:q.phoneQ,intro:last.intro??true};
+ SU={demo,pace:last.pace||'q',bots:last.bots||8,quiz:clone(q),mode:last.mode||'teams',nteams:last.nteams||4,names:last.names||[],icons:last.icons||ICON_KEYS.slice(0,6),assign:last.assign||'choose',selfname:last.selfname,bonus:last.bonus??true,sound:last.sound??true,music:last.music??true,auto:last.auto??true,phoneQ:q.phoneQ,intro:last.intro??true,mixA:last.mixA??true};
  view='setup';render()}
+/* new answer order for every game; 2-option questions (true/false) keep theirs */
+function mixAnswers(quiz){for(const r of quiz.rounds)for(const q of r.qs){if(q.type!=='choice'||!q.options||q.options.length<3)continue;
+ const idx=q.options.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}
+ q.options=idx.map(i=>q.options[i]);q.correct=q.correct.map(c=>idx.indexOf(c)).sort((a,b)=>a-b)}}
 function teamNames(lang){return lang==='de'?['Team Rot','Team Blau','Team Gelb','Team Grün','Team Pink','Team Lila']:['Team Red','Team Blue','Team Yellow','Team Green','Team Pink','Team Purple']}
 function setupHTML(){const s=SU,dn=teamNames(s.quiz.lang);const n=s.quiz.rounds.reduce((a,r)=>a+r.qs.length,0);
  const modes=[['solo','Solo','Everyone plays for themselves.'],['teams','Teams — own devices','Each student answers on their own phone; the team score is the average per member, plus a bonus when the whole team is right.'],['device','Teams — one device per team','Each team shares one phone, tablet or laptop and answers together.']];
@@ -1042,6 +1046,7 @@ function setupHTML(){const s=SU,dn=teamNames(s.quiz.lang);const n=s.quiz.rounds.
  <label class="chk"><input type="checkbox" data-su="phoneQ" ${s.phoneQ?'checked':''}><span>Show the question on phones too</span></label>
  <span class="lbl">Scoreboard</span><select data-su="pace" style="margin-bottom:6px"><option value="q"${s.pace!=='round'?' selected':''}>After every question</option><option value="round"${s.pace==='round'?' selected':''}>Only at the end of each round (faster)</option></select>
  <label class="chk"><input type="checkbox" data-su="auto" ${s.auto?'checked':''}><span>Close a question as soon as everyone has answered</span></label>
+ <label class="chk"><input type="checkbox" data-su="mixA" ${s.mixA?'checked':''}><span>Shuffle the answers (new order every game; true/false stays as it is)</span></label>
  <label class="chk"><input type="checkbox" data-su="intro" ${s.intro?'checked':''}><span>Title cards for the game and each round</span></label>
  <label class="chk"><input type="checkbox" data-su="sound" ${s.sound?'checked':''}><span>Sounds</span></label>
  ${s.demo?`<label><span class="lbl">Simulated students</span><input type="number" min="0" max="30" data-su="bots" value="${s.bots}"></label><p class="small">You can also play along in the phone preview.</p>`:''}
@@ -1059,13 +1064,13 @@ function curQ(){const s=curStep();if(!s||s.k!=='q')return null;return{q:G.quiz.r
 function noServer(){modal=`<div class="mbg"><div class="mod"><h3>${CFG.server?'The game server can’t be reached':'No game server set'}</h3><p>A live game needs your Cloudflare game server (Settings). Inside Claude’s page viewer only the <b>Demo</b> works — it runs without a server, with simulated students and a phone preview.</p><div class="row"><button class="pri" data-act="todemo">Start the demo instead</button><button class="ghost" data-act="settings">Settings</button><button class="ghost" data-act="mclose">Close</button></div></div></div>`;render()}
 async function startGame(){const s=SU;
  if(!CFG.server&&!s.demo){noServer();return}
- lsSet('ql-setup',{selfname:s.selfname,pace:s.pace,bots:s.bots,music:s.music,mode:s.mode,nteams:s.nteams,names:s.names,icons:s.icons,assign:s.assign,bonus:s.bonus,sound:s.sound,auto:s.auto,intro:s.intro});
+ lsSet('ql-setup',{mixA:s.mixA,selfname:s.selfname,pace:s.pace,bots:s.bots,music:s.music,mode:s.mode,nteams:s.nteams,names:s.names,icons:s.icons,assign:s.assign,bonus:s.bonus,sound:s.sound,auto:s.auto,intro:s.intro});
  let room;if(s.demo)room={pin:'000000',key:'demo'};else try{const r=await fetch(CFG.server.replace(/\/$/,'')+'/api/room',{method:'POST',headers:{'X-Staff-Code':CFG.staff||''}});if(r.status===401){staffModal(true);return}if(!r.ok)throw 0;room=await r.json()}catch(e){noServer();return}
  const dn=teamNames(s.quiz.lang);
  G={started:Date.now(),demo:!!s.demo,bots:s.bots,phone:!!s.demo,quiz:s.quiz,pin:room.pin,key:room.key,server:(CFG.server||location.origin).replace(/\/$/,''),mode:s.mode,assign:s.mode==='teams'?s.assign:'choose',selfname:s.mode!=='solo'&&(s.selfname??s.mode==='device'),bonus:s.mode==='teams'&&s.bonus,sound:s.sound,music:s.music,pace:s.pace,auto:s.auto,phoneQ:s.phoneQ,intro:s.intro,
   teams:s.mode==='solo'?[]:Array.from({length:s.nteams},(_,i)=>({id:i,name:(s.names[i]||dn[i]).trim()||dn[i],color:COLORS[i],icon:s.icons[i]||ICON_KEYS[i],adj:0})),
   players:{},phase:'lobby',pos:-1,sub:null,ans:{},acc:{},shuf:{},mem:{},done:{},timer:{total:0,left:0,run:false},padj:{}};
- G.steps=steps();view='game';SL=G.quiz.lang;persist();setTimeout(()=>musicPlay('lobby'),400);if(G.demo){DEMO.start(G.bots)}connect();if(G.demo)DEMO.spawnBots();render()}
+ if(s.mixA)mixAnswers(G.quiz);G.steps=steps();view='game';SL=G.quiz.lang;persist();setTimeout(()=>musicPlay('lobby'),400);if(G.demo){DEMO.start(G.bots)}connect();if(G.demo)DEMO.spawnBots();render()}
 
 function connect(){if(!G)return;try{ws?.close()}catch(e){}
  if(G.demo){if(!DEMO.core){roomGone();return}ws={readyState:1,send:x=>DEMO.hostSend(x),close(){}};netOK=true;retry=0;setTimeout(()=>{DEMO.core&&DEMO.core.hostConnected();pushLobby();pushView();updNet()},20);return}
