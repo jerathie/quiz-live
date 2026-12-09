@@ -50,7 +50,7 @@ Extras per question (“More options”): jigsaw clues (each team member gets a 
 Replace the files and run `npx wrangler deploy` again. `npm run dev` starts a local test server at http://localhost:8787.
 
 ## Your quiz folder
-In the library click **Use a quiz folder on this laptop…** (Chrome or Edge) and pick a folder, e.g. `Documents\Quiz Live\quizzes`.
+In the library click **Save quizzes in a folder on this laptop…** (Chrome or Edge) and pick e.g. your Quiz Live folder. A `Quiz Library` folder is created inside it (unless the folder you pick already contains quiz files).
 Every quiz file (`.json`) you put into that folder appears in the library — switching back to the browser window reloads it (or click ↻).
 The browser asks once per session for permission to use the folder.
 
