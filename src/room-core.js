@@ -24,7 +24,7 @@ export class RoomCore {
   // ---------- helpers ----------
   playerList(except) {
     return Object.entries(this.s.players).filter(([, p]) => !p.kicked)
-      .map(([pid, p]) => ({ pid, name: p.name, team: p.team, on: this.io.online(pid, except) }));
+      .map(([pid, p]) => ({ pid, name: p.name, team: p.team, on: this.io.online(pid, except), ...(p.ros ? { ros: p.ros } : {}) }));
   }
   takenTeams() {
     if (this.s.lobby.mode !== "device") return [];
@@ -123,7 +123,9 @@ export class RoomCore {
           if (team == null) { send({ t: "err", code: "team" }); return; }
           if (this.takenTeams().includes(team)) { send({ t: "err", code: "taken", taken: this.takenTeams() }); return; }
         }
-        s.players[pid] = { name, team, token: this.rnd(10), joined: Date.now() };
+        // class list: the phone sends the positions of the picked names (several when students share a phone)
+        const ros = Array.isArray(m.ros) ? [...new Set(m.ros.filter((i) => Number.isInteger(i) && i >= 0 && i < 200))].slice(0, 8) : [];
+        s.players[pid] = { name, team, token: this.rnd(10), joined: Date.now(), ...(ros.length ? { ros } : {}) };
         await this.save();
         send(this.youMsg(pid)); send(this.viewFor(pid));
         this.io.toHost({ t: "players", players: this.playerList() });
@@ -156,6 +158,11 @@ export class RoomCore {
         s.got[pid] = 1; await this.save();
         send({ t: "got", qid: m.qid, a: mode === "once" ? undefined : a });
         this.io.toHost({ t: "answer", pid, qid: m.qid, a, ms });
+        break;
+      }
+      case "joker": {
+        if (!p || !["5050", "x2"].includes(m.k) || typeof m.qid !== "string") return;
+        this.io.toHost({ t: "joker", pid, qid: m.qid.slice(0, 80), k: m.k });
         break;
       }
       case "teamname": {

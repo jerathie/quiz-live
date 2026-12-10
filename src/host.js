@@ -193,6 +193,19 @@ function render0(){
  if(TV.ch)TV.post();
 }
 
+/* =================== CLASS LISTS ===================
+   Stored only in this browser (localStorage). During a game the names of the chosen list are sent to the
+   phones so students can tap theirs; the game room forgets everything when the game ends. */
+const CLS={all:()=>lsGet('ql-classes',[]),save:L=>lsSet('ql-classes',L),get:id=>CLS.all().find(c=>c.id===id)};
+function rosNames(pids){if(!G||!G.roster)return[];const S=new Set();pids.forEach(pid=>(G.players[pid]?.ros||[]).forEach(i=>S.add(i)));return[...S].sort((a,b)=>a-b).map(i=>G.roster[i]).filter(Boolean)}
+function classModal(editId){const L=CLS.all();const c=editId?CLS.get(editId):null;const de=UI==='de';
+ modal=`<div class="mbg"><div class="mod"><h3>${de?'Klassenlisten':'Class lists'}</h3>
+ <p class="small" style="margin-top:0">${de?'Die Listen bleiben nur in diesem Browser. Im Spiel wählen die Schüler*innen ihren Namen – wer sich ein Gerät teilt, tippt mehrere Namen an. In den Ergebnissen steht dann jeder Name in einer eigenen Zeile.':'Lists stay in this browser only. In a game, students tap their name — students sharing a device tap several names. The results then have one row per name.'}</p>
+ ${c||editId==='new'?`<label><span class="lbl">${de?'Name der Liste (z. B. 9e, GK Q1)':'Name of the list (e.g. 9e, GK Q1)'}</span><input id="clname" value="${esc(c?c.name:'')}" maxlength="30"></label>
+  <label><span class="lbl">${de?'Namen – einer pro Zeile (Vorname + Initial reicht)':'Names — one per line (first name + initial is enough)'}</span><textarea id="clnames" rows="10">${esc(c?c.names.join('\n'):'')}</textarea></label>
+  <div class="row"><button class="pri" data-act="clsave" data-id="${esc(editId)}">${de?'Speichern':'Save'}</button>${c?`<button class="danger" data-act="cldel" data-id="${esc(c.id)}">${de?'Liste löschen':'Delete list'}</button>`:''}<button data-act="clback">${de?'Zurück':'Back'}</button></div>`
+ :`<div class="cllist">${L.length?L.map(x=>`<div class="row" style="justify-content:space-between"><span translate="no"><b>${esc(x.name)}</b> <span class="small">${x.names.length} ${de?'Namen':'names'}</span></span><button class="ghost" data-act="cledit" data-id="${esc(x.id)}">${de?'Bearbeiten':'Edit'}</button></div>`).join(''):`<p class="small">${de?'Noch keine Liste.':'No lists yet.'}</p>`}</div>
+  <div class="row" style="margin-top:12px"><button class="pri" data-act="cledit" data-id="new">+ ${de?'Neue Liste':'New list'}</button><button data-act="clclose">${de?'Fertig':'Done'}</button></div>`}</div></div>`;render()}
 /* =================== RATINGS & STATISTICS ===================
    Stored inside the quiz itself (rating, stats.plays), so they travel with the file.
    A play is recorded when a live game reaches the podium; students' stars arrive afterwards. */
@@ -213,6 +226,58 @@ function statsModal(i){const z=quizzes[i];const S=quizStats(z);const de=UI==='de
  ${S.n?`<table class="stt"><tr><th>${de?'Datum':'Date'}</th><th>${de?'Mitspielende':'Players'}</th><th>${de?'richtig':'correct'}</th><th>${de?'Dauer':'Length'}</th><th>★</th></tr>${S.P.slice().reverse().map(p=>`<tr><td>${D(p.d)}</td><td>${p.n??'–'}</td><td>${p.pct!=null?p.pct+' %':'–'}</td><td>${p.min?p.min+' min':'–'}</td><td>${p.rn?Math.round(p.rs/p.rn*10)/10:'–'}</td></tr>`).join('')}</table>`:`<p class="small">${de?'Statistiken erscheinen, sobald das Quiz einmal live gespielt wurde (die Demo zählt nicht).':'Statistics appear once the quiz has been played live (demo games don’t count).'}</p>`}
  <p class="small">${nq} ${de?'Fragen':'questions'} · ${de?'zuletzt bearbeitet':'last edited'} ${z.updated?D(z.updated):'–'}${S.last?` · ${de?'zuletzt gespielt':'last played'} ${D(S.last)}`:''}</p>
  <div class="row"><button data-act="mclose">${de?'Schließen':'Close'}</button></div></div></div>`;render()}
+/* =================== WORKSHEET / PDF ===================
+   Prints a quiz as a paper worksheet and/or an answer key (the browser's print dialog saves it as PDF). */
+function printModal(i){const de=UI==='de';const z=quizzes[i];
+ modal=`<div class="mbg"><div class="mod"><h3>${de?'Als Arbeitsblatt / PDF':'Worksheet / PDF'}</h3><p>${de?'Druckt das Quiz als Arbeitsblatt. Im Druckfenster „Als PDF speichern“ wählen, um eine PDF-Datei zu bekommen.':'Prints the quiz as a worksheet. Choose “Save as PDF” in the print window to get a PDF file.'}</p>
+ <div class="row" style="flex-wrap:wrap"><button class="pri" data-act="printdo" data-i="${i}" data-k="both">${de?'Arbeitsblatt + Lösungen':'Worksheet + answer key'}</button><button data-act="printdo" data-i="${i}" data-k="ws">${de?'Nur Arbeitsblatt':'Worksheet only'}</button><button data-act="printdo" data-i="${i}" data-k="key">${de?'Nur Lösungen':'Answer key only'}</button></div>
+ ${z.rounds.some(r=>r.qs.some(q=>q.song||q.audio))?`<p class="small">${de?'Hörfragen (Songs, Audio) stehen mit dem Hinweis „im Unterricht abspielen“ auf dem Blatt.':'Listening questions (songs, audio) are marked “play in class” on the sheet.'}</p>`:''}
+ <div class="row"><button class="ghost" data-act="mclose">${de?'Abbrechen':'Cancel'}</button></div></div></div>`;render()}
+function seedShuf(arr,seed){const a=arr.slice();let h=0;for(const ch of String(seed))h=(h*31+ch.charCodeAt(0))|0;const rnd=()=>{h=(h*1103515245+12345)|0;return((h>>>8)&0xffff)/0x10000};
+ for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}if(a.length>1&&a.every((x,i)=>x===arr[i]))a.push(a.shift());return a}
+function sheetHTML(z,kind){const de=(z.lang||'en')==='de';const L=de?{name:'Name',date:'Datum',key:'Lösungen',open:'offene Antwort',model:'Musterlösung',play:'im Unterricht abspielen',tick:'Kreuze an.',order:'Nummeriere in der richtigen Reihenfolge.',match:'Ordne zu: Schreibe den passenden Buchstaben dazu.',fix:'Finde den Fehler und verbessere ihn.',spot:'Markiere die richtige Stelle im Bild.',hi:'Kreuze an:',tl:'Wohin gehört es? Kreuze die Lücke an.',gap:'Fülle die Lücken aus bzw. streiche die falschen Wörter durch.',list:'Nenne {n}.',sk:'Zeichne.',vocab:'Schreibe das passende Wort.',more:'u. a.',pts:'Punkte',or:'oder',between:'zwischen',and:'und',before:'vor',after:'nach'}
+  :{name:'Name',date:'Date',key:'Answer key',open:'open answer',model:'Model answer',play:'play in class',tick:'Tick the right answer.',order:'Number the items in the right order.',match:'Match: write the right letter next to each item.',fix:'Find the mistake and correct it.',spot:'Mark the right spot in the picture.',hi:'Tick:',tl:'Where does it belong? Tick the gap.',gap:'Fill in the gaps or cross out the wrong words.',list:'Name {n}.',sk:'Draw.',vocab:'Write the right word.',more:'e.g.',pts:'points',or:'or',between:'between',and:'and',before:'before',after:'after'};
+ const E=esc,line='<div class="ln"></div>',lines=n=>line.repeat(n),img=(u,c='')=>u?`<img class="${c}" src="${E(u)}" alt="">`:'',box='<span class="bx"></span>',ABC='ABCDEFGH';
+ const qs=[];z.rounds.forEach((r,ri)=>{const items=r.qs.filter(q=>q.type!=='poll');if(items.length)qs.push({round:r.name||((de?'Runde ':'Round ')+(ri+1))});items.forEach(q=>qs.push({q}))});
+ let n=0;const ws=[],key=[];
+ for(const it of qs){if(it.round){ws.push(`<h2>${E(it.round)}</h2>`);key.push(`<h3>${E(it.round)}</h3>`);continue}
+  const q=it.q;n++;const head=`<div class="qq"><b>${n}.</b> ${E(q.q||'')}${q.song||q.audio?` <i>(🎵 ${L.play})</i>`:''}</div>${img(q.image,'qi')}`;let body='',ans='';
+  switch(q.type){
+   case 'choice':{const pics=q.options.some(o=>o.img);body=`<p class="hint">${L.tick}</p><div class="opts${pics?' pics':''}">${q.options.map((o,i)=>`<div class="op">${box}<b>${ABC[i]}</b> ${o.img?img(o.img,'oi'):''}${E(o.x||'')}</div>`).join('')}</div>`;ans=q.correct.map(i=>ABC[i]+(q.options[i]?.x?' – '+E(q.options[i].x):'')).join('; ');break}
+   case 'typed':body=lines(1);ans=E((q.answers||[]).join(' / '));break;
+   case 'number':body=`<div class="ln short"></div> ${E(q.unit||'')}`;ans=E(q.answer+' '+(q.unit||''))+(q.tol?` (± ${E(q.tol)})`:'');break;
+   case 'order':{const sh=seedShuf(q.items.map((x,i)=>i),q.id);body=`<p class="hint">${L.order}</p>${sh.map(i=>`<div class="op">${box} ${E(q.items[i])}</div>`).join('')}`;ans=q.items.map((x,i)=>`${i+1}. ${E(x)}`).join('<br>');break}
+   case 'match':{const P=q.pairs||[];const sh=seedShuf(P.map((x,i)=>i),q.id);body=`<p class="hint">${L.match}</p><div class="two"><div>${P.map((p,i)=>`<div class="op">${i+1}. ${p.limg?img(p.limg,'oi'):''}${E(p.l||'')} <span class="bx wide"></span></div>`).join('')}</div><div>${sh.map((pi,k)=>`<div class="op"><b>${ABC[k]}</b> ${P[pi].rimg?img(P[pi].rimg,'oi'):''}${E(P[pi].r||'')}</div>`).join('')}</div></div>`;ans=P.map((p,i)=>`${i+1}–${ABC[sh.indexOf(i)]}`).join(', ');break}
+   case 'gap':{const segs=parseGap(q.text);body=`<p class="hint">${L.gap}</p><p class="gaptx">${segs.map(x=>typeof x==='string'?E(x):x.k==='d'?`(${seedShuf(x.opts,q.id+x.opts[0]).map(E).join(' / ')})`:'<span class="gp"></span>').join('')}</p>`;ans=segs.map(x=>typeof x==='string'?E(x):`<u><b>${E(x.k==='d'?x.opts[0]:x.ans[0])}</b></u>`).join('');break}
+   case 'errors':body=`<p class="hint">${L.fix}</p><p class="gaptx">${E(String(q.text||'').replace(/\*/g,''))}</p>${lines(1)}`;ans=`${[...String(q.text||'').matchAll(/\*([^*]+)\*/g)].map(m=>E(m[1])).join(', ')} → ${E(q.fix||'')}`;break;
+   case 'hotspot':{const t=q.target||{};body=`<p class="hint">${L.spot}</p>`;ans=q.image?`<span class="hs">${img(q.image,'hsi')}<i style="left:${(t.x||0)*100}%;top:${(t.y||0)*100}%;width:${(t.r||.08)*200}%"></i></span>`:'';break}
+   case 'hilo':{const a=q.a||{},b=q.b||{};const sh=x=>{const v=x.show!=null&&x.show!==''?String(x.show):String(x.value);return q.unit&&!v.includes(q.unit)?v+' '+q.unit:v};body=`<div class="two"><div class="op">${img(a.img,'oi')}<b>${E(a.name)}</b>: ${E(sh(a))}</div><div class="op">${img(b.img,'oi')}<b>${E(b.name)}</b>: ?</div></div><p>${L.hi} ${box} ${E(q.up)} ${box} ${E(q.down)}</p>`;ans=`${E(b.value>a.value?q.up:b.value<a.value?q.down:'=')} (${E(b.name)}: ${E(sh(b))})`;break}
+   case 'timeline':{const ev=q.events||[],x=q.item||{};const yr=e=>e.show!=null&&e.show!==''?e.show:e.y;body=`<p class="hint">${L.tl}</p><p><b>${img(x.img,'oi')}${E(x.t)}</b></p><div class="tl">${box}${ev.map(e=>`<span class="ev"><b>${E(yr(e))}</b> ${E(e.t)}</span>${box}`).join('')}</div>`;
+    const k=ev.findIndex(e=>e.y>x.y);ans=`${E(yr(x))} – ${k<0?L.after+' '+E(ev[ev.length-1]?.t||''):k===0?L.before+' '+E(ev[0].t):L.between+' '+E(ev[k-1].t)+' '+L.and+' '+E(ev[k].t)}`;break}
+   case 'list':body=`<p class="hint">${L.list.replace('{n}',q.target||'')}</p>`+Array.from({length:Math.min(12,q.target||5)},(_,i)=>`<div class="lnum">${i+1}.<div class="ln"></div></div>`).join('');ans=(q.answers||[]).map(a=>E(Array.isArray(a)?a[0]:a)).join(', ');break;
+   case 'relay':body=(q.parts||[]).map((p,i)=>`<div class="sub">${ABC[i].toLowerCase()}) ${E(p.q)}${line}</div>`).join('');ans=(q.parts||[]).map((p,i)=>`${ABC[i].toLowerCase()}) ${E((p.answers||[]).join(' / '))}`).join('<br>');break;
+   case 'race':{const C=parseCards(q.cards).slice(0,20);const sh=seedShuf(C,q.id);body=`<p class="hint">${L.vocab}</p>${sh.map(c=>`<div class="lnum vocab"><span>${E(q.ask==='term'?c.t:c.d)}</span><div class="ln"></div></div>`).join('')}`;ans=sh.map((c,i)=>`${i+1}. ${E(q.ask==='term'?c.d:c.t)}`).join('<br>');break}
+   case 'sketch':body=`<p class="hint">${L.sk}</p><div class="draw"></div>`;ans=q.model?E(q.model):`<i>${L.open}</i>`;break;
+   default:body=lines(q.type==='argue'||q.type==='task'?5:3);ans=q.model?E(q.model):`<i>${L.open}</i>`}
+  ws.push(`<section class="q">${head}${body}</section>`);key.push(`<div class="k"><b>${n}.</b> ${ans}</div>`)}
+ const css=`@page{size:A4;margin:16mm 15mm}*{box-sizing:border-box}body{font:11pt/1.45 "Segoe UI",Arial,sans-serif;color:#000;margin:0}
+ h1{font-size:19pt;margin:0 0 4px}h2{font-size:13pt;margin:16px 0 6px;padding-bottom:3px;border-bottom:1.5pt solid #000;break-after:avoid}h3{font-size:11.5pt;margin:12px 0 4px}
+ .meta{display:flex;gap:18px;margin:6px 0 14px;font-size:10.5pt}.meta span{flex:1;border-bottom:1pt solid #000;padding-bottom:2px}
+ .q{break-inside:avoid;margin:0 0 14px}.qq{margin-bottom:5px}.hint{font-size:9.5pt;font-style:italic;margin:2px 0 5px}
+ .ln{border-bottom:1pt solid #000;height:24px;margin:2px 0 0}.ln.short{display:inline-block;width:45mm;height:20px}
+ .bx{display:inline-block;width:11px;height:11px;border:1.2pt solid #000;margin:0 7px -1px 0;vertical-align:baseline}.bx.wide{width:22px;margin-left:6px}
+ .opts{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px}.opts.pics{grid-template-columns:repeat(4,1fr)}.op{margin:2px 0}.op b{margin-right:4px}
+ .two{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px}.qi{display:block;max-width:85mm;max-height:60mm;margin:4px 0 6px}.oi{display:block;max-width:38mm;max-height:30mm;margin:3px 0}
+ .gaptx{line-height:2.1}.gp{display:inline-block;width:30mm;border-bottom:1pt solid #000;height:1em}.lnum{display:flex;gap:6px;align-items:flex-end}.lnum .ln{flex:1}.lnum.vocab span{flex:1.2}
+ .tl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ev{border:1pt solid #000;padding:2px 6px;font-size:10pt}.sub{margin:4px 0}.draw{border:1.2pt solid #000;height:55mm}
+ .keyp{break-before:page}.k{margin:0 0 6px;break-inside:avoid}.hs{position:relative;display:inline-block;margin-top:4px;vertical-align:top}.hsi{display:block;width:80mm;height:auto}.hs i{position:absolute;aspect-ratio:1;border:2.5pt solid #000;border-radius:50%;transform:translate(-50%,-50%);outline:1.5pt solid #fff}`;
+ const top=`<h1>${E(z.title||'Quiz')}</h1>`;
+ const W=`${top}<div class="meta"><span>${L.name}:</span><span style="flex:.5">${L.date}:</span></div>${ws.join('')}`;
+ const K=`<div class="${kind==='both'?'keyp':''}">${kind==='key'?top:''}<h2>${L.key}${kind==='both'?' – '+E(z.title||''):''}</h2>${key.join('')}</div>`;
+ return`<!DOCTYPE html><html lang="${de?'de':'en'}"><head><meta charset="utf-8"><title>${E(z.title||'Quiz')}</title><style>${css}</style></head><body>${kind!=='key'?W:''}${kind!=='ws'?K:''}</body></html>`}
+function printQuiz(i,kind){const z=quizzes[i];const html=sheetHTML(z,kind);const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
+ const d=f.contentDocument;d.open();d.write(html);d.close();const imgs=[...d.images];
+ Promise.race([Promise.all(imgs.map(im=>im.complete?1:new Promise(r=>{im.onload=im.onerror=r}))),new Promise(r=>setTimeout(r,5000))]).then(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){}setTimeout(()=>f.remove(),60000)})}
 /* =================== AUTO-ADVANCE ===================
    Title cards and standings move on by themselves after a few seconds; the countdown sits next to Next.
    Click it (or press P) to hold the screen, click Next to skip the wait. */
@@ -337,7 +402,7 @@ function folderSide(){const F=LIB.folders;
  <p class="small fhint">Drag a quiz onto a folder to move it.</p></aside>`}
 function cardHTML(q,i){const n=q.rounds.reduce((a,r)=>a+r.qs.length,0);const showF=q.folder&&(LV.q||q.folder!==LV.f);
  return`<section class="card qcard" draggable="true" data-qdrag="${i}">${q.cover?`<div class="qthumb" style="background-image:url('${esc(q.cover)}')"></div>`:''}<div class="band">${q.rounds.map((r,ri)=>`<i style="background:${rColor(r,ri)}"></i>`).join('')}</div>${(()=>{const L=quizIssues(q);return L.length?`<button class="qwarn" data-act="fixq" data-i="${i}" title="${esc(issueText(q,L))}">! <span>${L.length}</span></button>`:''})()}<div class="in">${showF?`<span class="fchip" translate="no">📁 ${esc(q.folder.replace(/\//g,' › '))}</span>`:''}<div class="qhead"><h3 translate="no">${esc(q.title)}</h3>${starsHTML(q,i)}</div><p class="small" style="margin:0"><span translate="no">${esc(q.subtitle||'')}${q.subtitle?' · ':''}</span>${q.rounds.length} round${q.rounds.length>1?'s':''} · ${n} question${n===1?'':'s'} · ${q.lang.toUpperCase()}</p>
-  <div class="row">${CFG.server?`<button class="pri" data-act="play" data-i="${i}" ${n?'':'disabled'}>▶ Play</button><button data-act="demo" data-i="${i}" ${n?'':'disabled'} title="Try it with simulated students — no server needed">Demo</button>`:`<button class="pri" data-act="demo" data-i="${i}" ${n?'':'disabled'} title="Simulated students — no server needed">▶ Demo</button><button data-act="play" data-i="${i}" ${n?'':'disabled'} title="Needs your game server (Settings)">Play live</button>`}<button data-act="edit" data-i="${i}">Edit</button><button class="ghost" data-act="dupe" data-i="${i}">Duplicate</button><button class="ghost" data-act="lmove" data-i="${i}">Move…</button><button class="ghost" data-act="qstats" data-i="${i}" title="Statistics">📊</button><button class="ghost" data-act="export" data-i="${i}">Export</button><button class="ghost" data-act="del" data-i="${i}">Delete</button></div></div></section>`}
+  <div class="row">${CFG.server?`<button class="pri" data-act="play" data-i="${i}" ${n?'':'disabled'}>▶ Play</button><button data-act="demo" data-i="${i}" ${n?'':'disabled'} title="Try it with simulated students — no server needed">Demo</button>`:`<button class="pri" data-act="demo" data-i="${i}" ${n?'':'disabled'} title="Simulated students — no server needed">▶ Demo</button><button data-act="play" data-i="${i}" ${n?'':'disabled'} title="Needs your game server (Settings)">Play live</button>`}<button data-act="edit" data-i="${i}">Edit</button><button class="ghost" data-act="dupe" data-i="${i}">Duplicate</button><button class="ghost" data-act="lmove" data-i="${i}">Move…</button><button class="ghost" data-act="qstats" data-i="${i}" title="Statistics">📊</button><button class="ghost" data-act="print" data-i="${i}" title="Worksheet / PDF">🖨</button><button class="ghost" data-act="export" data-i="${i}">Export</button><button class="ghost" data-act="del" data-i="${i}">Delete</button></div></div></section>`}
 function cardsHTML(){if(!quizzes.length)return`<div class="card empty">No quizzes yet. Create one, import a Quiz Live / Quiz Board file — or <button class="pri" data-act="addsample" style="margin-left:6px">Add the sample quiz</button></div>`;
  const L=libList();if(!L.length)return LV.q?`<div class="card empty">Nothing found for “<span translate="no">${esc(LV.q)}</span>”.</div>`:`<div class="card empty">No quizzes in this folder yet. <button class="pri" data-act="newquiz" style="margin-left:6px">+ New quiz here</button></div>`;
  return L.map(([q,i])=>cardHTML(q,i)).join('')}
@@ -456,7 +521,7 @@ function cleanQuiz(d){const q=normQuiz(d);q.rounds.forEach(r=>r.qs.forEach(x=>{i
 
 /* =================== GAME SETUP =================== */
 function openSetup(q,demo=false){const last=lsGet('ql-setup',{});const lang=q.lang;
- SU={demo,pace:last.pace||'q',bots:last.bots||8,quiz:clone(q),mode:last.mode||'teams',nteams:last.nteams||4,names:last.names||[],icons:last.icons||ICON_KEYS.slice(0,6),assign:last.assign||'choose',selfname:last.selfname,bonus:last.bonus??true,sound:last.sound??true,music:last.music??true,auto:last.auto??true,phoneQ:q.phoneQ,intro:last.intro??true,mixA:last.mixA??true,autonext:last.autonext??true,autoreveal:!!last.autoreveal,calm:!!last.calm};
+ SU={demo,pace:last.pace||'q',bots:last.bots||8,quiz:clone(q),mode:last.mode||'teams',nteams:last.nteams||4,names:last.names||[],icons:last.icons||ICON_KEYS.slice(0,6),assign:last.assign||'choose',selfname:last.selfname,bonus:last.bonus??true,sound:last.sound??true,music:last.music??true,auto:last.auto??true,phoneQ:q.phoneQ,intro:last.intro??true,mixA:last.mixA??true,autonext:last.autonext??true,autoreveal:!!last.autoreveal,calm:!!last.calm,jokers:!!last.jokers,cls:CLS.get(last.cls)?last.cls:''};
  view='setup';render()}
 /* new answer order for every game; 2-option questions (true/false) keep theirs */
 function mixAnswers(quiz){for(const r of quiz.rounds)for(const q of r.qs){if(q.type!=='choice'||!q.options||q.options.length<3)continue;
@@ -466,7 +531,8 @@ function teamNames(lang){return lang==='de'?['Team Rot','Team Blau','Team Gelb',
 function setupHTML(){const s=SU,dn=teamNames(s.quiz.lang);const n=s.quiz.rounds.reduce((a,r)=>a+r.qs.length,0);
  const modes=[['solo','Solo','Everyone plays for themselves.'],['teams','Teams — own devices','Each student answers on their own phone; the team score is the average per member, plus a bonus when the whole team is right.'],['device','Teams — one device per team','Each team shares one phone, tablet or laptop and answers together.']];
  return`<main class="wrap"><div class="hero"><div><p class="small" style="margin:0 0 4px">${s.demo?'Demo — simulated students, no server needed':'Ready to play'}</p><h1 style="margin:0;font-size:clamp(30px,4vw,46px);line-height:1.05;font-weight:800;letter-spacing:-.02em">${esc(s.quiz.title)}</h1><div class="row" style="margin-top:10px;gap:6px">${s.quiz.rounds.filter(r=>r.qs.length).map((r,ri)=>`<span class="chip" style="background:${rColor(r,s.quiz.rounds.indexOf(r))};color:#fff;padding:4px 12px;font-size:13px">${esc(r.name||'Round '+(ri+1))} · ${r.qs.length}</span>`).join('')}</div></div></div>
- <div class="cards"><section class="card"><h2>Game mode</h2><div class="modes">${modes.map(([k,a,b])=>`<button class="mode${s.mode===k?' on':''}" data-act="sumode" data-k="${k}"><span class="rd"></span><span><b>${a}</b><span>${b}</span></span></button>`).join('')}</div></section>
+ <div class="cards"><section class="card"><h2>Class list</h2><p class="small" style="margin:-6px 0 10px">Students tap their name instead of typing it — sharing a device, they tap several names. Results get one row per name.</p><div class="row"><select data-sucls="1" style="flex:1;max-width:320px"><option value="">No list — students type a name</option>${CLS.all().map(c=>`<option value="${esc(c.id)}"${SU.cls===c.id?' selected':''}>${esc(c.name)} (${c.names.length})</option>`).join('')}</select><button class="ghost" data-act="clopen">Manage lists…</button></div></section>
+ <section class="card"><h2>Game mode</h2><div class="modes">${modes.map(([k,a,b])=>`<button class="mode${s.mode===k?' on':''}" data-act="sumode" data-k="${k}"><span class="rd"></span><span><b>${a}</b><span>${b}</span></span></button>`).join('')}</div></section>
  ${s.mode!=='solo'?`<section class="card"><h2>Teams</h2><p class="small" style="margin:-6px 0 12px">Click an icon to change it.</p>${Array.from({length:s.nteams},(_,i)=>`<div class="team"><button class="av" style="--c:${COLORS[i]}" data-act="suicon" data-i="${i}" aria-label="Change icon">${ico(s.icons[i]||ICON_KEYS[i])}</button><input data-tn="${i}" maxlength="24" value="${esc(s.names[i]||dn[i])}" aria-label="Team ${i+1}"><button class="ghost" style="padding:0;min-height:40px" data-act="surmteam" ${s.nteams>2?'':'disabled'} aria-label="Remove team">✕</button></div>`).join('')}
   <button class="ghost" data-act="suaddteam" ${s.nteams>=6?'disabled':''}>+ Team</button>
   ${s.mode==='teams'?`<span class="lbl">Who decides the teams?</span><select data-su="assign"><option value="choose"${s.assign==='choose'?' selected':''}>Students choose their team when joining</option><option value="random"${s.assign==='random'?' selected':''}>Random and balanced (you can still move players)</option></select>`:''}</section>`:''}
@@ -479,6 +545,7 @@ function setupHTML(){const s=SU,dn=teamNames(s.quiz.lang);const n=s.quiz.rounds.
  <label class="chk"><input type="checkbox" data-su="mixA" ${s.mixA?'checked':''}><span>Shuffle the answers (new order every game; true/false stays as it is)</span></label>
  <label class="chk"><input type="checkbox" data-su="autonext" ${s.autonext?'checked':''}><span>Move on automatically after title cards and standings (about 6 s — click the countdown to pause)</span></label>
  <label class="chk"><input type="checkbox" data-su="autoreveal" ${s.autoreveal?'checked':''}><span>Also move on 10 s after each answer is revealed (for fast rounds without discussion)</span></label>
+ <label class="chk"><input type="checkbox" data-su="jokers" ${s.jokers?'checked':''}><span>Jokers — every ${s.mode==='solo'?'player':'team'} may use 50:50 and Double points once per game</span></label>
  <label class="chk"><input type="checkbox" data-su="calm" ${s.calm?'checked':''}><span>Calm screen — no moving background, ripples or confetti</span></label>
  <label class="chk"><input type="checkbox" data-su="intro" ${s.intro?'checked':''}><span>Title cards for the game and each round</span></label>
  <label class="chk"><input type="checkbox" data-su="sound" ${s.sound?'checked':''}><span>Sounds</span></label>
@@ -497,10 +564,10 @@ function curQ(){const s=curStep();if(!s||s.k!=='q')return null;return{q:G.quiz.r
 function noServer(){modal=`<div class="mbg"><div class="mod"><h3>${CFG.server?'The game server can’t be reached':'No game server set'}</h3><p>A live game needs your Cloudflare game server (Settings). Inside Claude’s page viewer only the <b>Demo</b> works — it runs without a server, with simulated students and a phone preview.</p><div class="row"><button class="pri" data-act="todemo">Start the demo instead</button><button class="ghost" data-act="settings">Settings</button><button class="ghost" data-act="mclose">Close</button></div></div></div>`;render()}
 async function startGame(){const s=SU;
  if(!CFG.server&&!s.demo){noServer();return}
- lsSet('ql-setup',{calm:s.calm,autonext:s.autonext,autoreveal:s.autoreveal,mixA:s.mixA,selfname:s.selfname,pace:s.pace,bots:s.bots,music:s.music,mode:s.mode,nteams:s.nteams,names:s.names,icons:s.icons,assign:s.assign,bonus:s.bonus,sound:s.sound,auto:s.auto,intro:s.intro});
+ lsSet('ql-setup',{jokers:s.jokers,cls:s.cls,calm:s.calm,autonext:s.autonext,autoreveal:s.autoreveal,mixA:s.mixA,selfname:s.selfname,pace:s.pace,bots:s.bots,music:s.music,mode:s.mode,nteams:s.nteams,names:s.names,icons:s.icons,assign:s.assign,bonus:s.bonus,sound:s.sound,auto:s.auto,intro:s.intro});
  let room;if(s.demo)room={pin:'000000',key:'demo'};else try{const r=await fetch(CFG.server.replace(/\/$/,'')+'/api/room',{method:'POST',headers:{'X-Staff-Code':CFG.staff||''}});if(r.status===401){staffModal(true);return}if(!r.ok)throw 0;room=await r.json()}catch(e){noServer();return}
  const dn=teamNames(s.quiz.lang);
- G={calm:!!s.calm,autonext:!!s.autonext,autoreveal:!!s.autoreveal,started:Date.now(),demo:!!s.demo,bots:s.bots,phone:!!s.demo,quiz:s.quiz,pin:room.pin,key:room.key,server:(CFG.server||location.origin).replace(/\/$/,''),mode:s.mode,assign:s.mode==='teams'?s.assign:'choose',selfname:s.mode!=='solo'&&(s.selfname??true),bonus:s.mode==='teams'&&s.bonus,sound:s.sound,music:s.music,pace:s.pace,auto:s.auto,phoneQ:s.phoneQ,intro:s.intro,
+ G={jokers:!!s.jokers,jok:{},roster:s.cls&&CLS.get(s.cls)?CLS.get(s.cls).names.slice():null,calm:!!s.calm,autonext:!!s.autonext,autoreveal:!!s.autoreveal,started:Date.now(),demo:!!s.demo,bots:s.bots,phone:!!s.demo,quiz:s.quiz,pin:room.pin,key:room.key,server:(CFG.server||location.origin).replace(/\/$/,''),mode:s.mode,assign:s.mode==='teams'?s.assign:'choose',selfname:s.mode!=='solo'&&(s.selfname??true),bonus:s.mode==='teams'&&s.bonus,sound:s.sound,music:s.music,pace:s.pace,auto:s.auto,phoneQ:s.phoneQ,intro:s.intro,
   teams:s.mode==='solo'?[]:Array.from({length:s.nteams},(_,i)=>({id:i,name:(s.names[i]||dn[i]).trim()||dn[i],color:COLORS[i],icon:s.icons[i]||ICON_KEYS[i],adj:0})),
   players:{},phase:'lobby',pos:-1,sub:null,ans:{},acc:{},shuf:{},mem:{},done:{},timer:{total:0,left:0,run:false},padj:{}};
  if(s.mixA)mixAnswers(G.quiz);G.steps=steps();view='game';SL=G.quiz.lang;persist();setTimeout(()=>musicPlay('lobby'),400);if(G.demo){DEMO.start(G.bots)}connect();if(G.demo)DEMO.spawnBots();render()}
@@ -520,9 +587,11 @@ const sendNet=m=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(m))};
 function onNet(m){if(!G)return;
  if(m.t==='err'){if(m.code==='noroom'||m.code==='badkey')roomGone();return}
  if(m.t==='teamname'){if(G.phase!=='lobby'||!G.selfname)return;const t=G.teams.find(x=>x.id===m.team);if(!t)return;t.orig=t.orig||{name:t.name,icon:t.icon};const nm=String(m.name||'').replace(/\s+/g,' ').trim().slice(0,22);if(nm.length>=2)t.name=nm;if(ICONS[m.icon])t.icon=m.icon;persist();sendNet({t:'lobby',lobby:lobbyInfo()});sfx('pop');render();return}
- if(m.t==='sync'||m.t==='players'){const old=G.players;G.players={};for(const p of m.players){G.players[p.pid]={...(old[p.pid]||{}),name:p.name,team:p.team,on:p.on}}
+ if(m.t==='sync'||m.t==='players'){const old=G.players;G.players={};for(const p of m.players){G.players[p.pid]={...(old[p.pid]||{}),name:p.name,team:p.team,on:p.on,...(p.ros?{ros:p.ros}:{})}}
   if(m.t==='sync'&&m.q&&m.q.qid){const c=curQ();if(c&&c.qid===m.q.qid){G.ans[c.qid]={...(G.ans[c.qid]||{}),...m.ans}}}
+  if(G.roster&&G.phase==='lobby')pushLobby();
   autoAssign();persist();if(m.t==='players'&&G.phase==='lobby'&&Object.keys(G.players).length>Object.keys(old).length)sfx('join');if(G.phase==='lobby'||G.sub==='open')softRender();checkAll();return}
+ if(m.t==='joker'){useJoker(m);return}
  if(m.t==='answer'&&typeof m.qid==='string'&&m.qid.endsWith('#rate')){recordRate(m.pid,m.a);return}
  if(m.t==='answer'){const c=curQ();if(!c)return;if(G.vote&&m.qid===G.vote.key){(G.ans[m.qid]=G.ans[m.qid]||{})[m.pid]={a:m.a,ms:m.ms};persist();sfx('pop');render();return}if(G.sub==='wager'&&m.qid===c.qid+'#w'){(G.ans[m.qid]=G.ans[m.qid]||{})[m.pid]={a:m.a,ms:m.ms};persist();sfx('pop');render();return}
  if(c.qid!==m.qid)return;if(ansMode(c)!=='once')pushSoon();(G.ans[m.qid]=G.ans[m.qid]||{})[m.pid]={a:m.a,ms:m.ms};persist();
@@ -532,7 +601,7 @@ function onNet(m){if(!G)return;
 function autoAssign(){if(G.mode!=='teams'||G.assign!=='random')return;for(const [pid,p] of Object.entries(G.players)){if(p.team==null){const t=smallestTeam();p.team=t;sendNet({t:'setTeam',pid,team:t})}}}
 function smallestTeam(){const c=G.teams.map(t=>({id:t.id,n:Object.values(G.players).filter(p=>p.team===t.id).length}));c.sort((a,b)=>a.n-b.n||Math.random()-.5);return c[0].id}
 function shuffleTeams(){const ps=Object.keys(G.players).sort(()=>Math.random()-.5);ps.forEach((pid,i)=>{const t=G.teams[i%G.teams.length].id;G.players[pid].team=t;sendNet({t:'setTeam',pid,team:t})});persist();render()}
-function lobbyInfo(){return{mode:G.mode,teams:G.teams.map(t=>({id:t.id,name:t.name,color:t.color,icon:t.icon})),choose:G.mode==='device'||G.assign==='choose',self:!!G.selfname,icons:G.selfname?ICON_KEYS:undefined,lang:G.quiz.lang,title:G.quiz.title,phase:G.phase==='lobby'?'lobby':'game'}}
+function lobbyInfo(){return{mode:G.mode,teams:G.teams.map(t=>({id:t.id,name:t.name,color:t.color,icon:t.icon})),choose:G.mode==='device'||G.assign==='choose',self:!!G.selfname,icons:G.selfname?ICON_KEYS:undefined,lang:G.quiz.lang,title:G.quiz.title,phase:G.phase==='lobby'?'lobby':'game',...(G.roster?{roster:G.roster,rtaken:[...new Set(Object.values(G.players).flatMap(p=>p.ros||[]))]}:{})}}
 function pushLobby(){sendNet({t:'lobby',lobby:lobbyInfo()})}
 
 /* --- grading --- */
@@ -585,7 +654,12 @@ function consensusScore(q,qid,base,ans,pp,tp){for(const t of G.teams){const ids=
   tp[t.id]={pts,bonus,agree:all};for(const id of ids)pp[id]={f:ans[id]?(ans[id].a===q.correct[0]?1:0):null,pts}}}
 function startVote(){const c=curQ();G.vote={qid:c.qid,key:c.qid+'#v',open:true};G.ans[G.vote.key]={};sfx('vote');persist();pushView();render()}
 function endVote(){if(!G.vote)return;G.vote.open=false;sfx('reveal');persist();pushView();render()}
-function result(qid){// compute per-player and per-team points for one question
+function result(qid){const R=result0(qid);const J=G.jok&&G.jok[qid];if(!J)return R;const {pp,tp}=R;
+ for(const [ent,ks] of Object.entries(J)){if(!ks.x2)continue;
+  if(ent[0]==='p'){const pid=ent.slice(1);if(pp[pid]&&pp[pid].pts>0){pp[pid]={...pp[pid],pts:pp[pid].pts*2,x2:1}}}
+  else{const tid=Number(ent.slice(1));if(tp[tid]&&tp[tid].pts>0)tp[tid]={...tp[tid],pts:tp[tid].pts*2,x2:1};for(const pid of Object.keys(pp))if(entKey(pid)===ent&&pp[pid].pts>0)pp[pid]={...pp[pid],pts:pp[pid].pts*2,x2:1}}}
+ return{pp,tp}}
+function result0(qid){// compute per-player and per-team points for one question
  const pos=qid.slice(qid.lastIndexOf('@')+1);const [ri,qi]=pos.split('.').map(Number);const r=G.quiz.rounds[ri],q=r.qs[qi];gradingKey=qid;
  const base=q.points||1000,mult=r.style==='double'?2:1,t2=T2[q.type]||{},speed=r.style!=='think'&&r.style!=='consensus'&&q.type!=='open'&&!t2.noSpeed,T=(q.time||r.timer||30)*1000;
  const ans=G.ans[qid]||{},acc=G.acc[qid]||{},pp={},tp={};
@@ -633,18 +707,20 @@ function gradedQs(){const order=G.steps.filter(s=>s.k==='q').map(s=>s.qid||null)
  return ids.map(qid=>{const [ri,qi]=qid.slice(qid.lastIndexOf('@')+1).split('.').map(Number);const r=G.quiz.rounds[ri],q=r.qs[qi];
   const why=T2[q.type]?.noPoints||NOGRADE.has(q.type)?(q.type==='poll'?'poll':'class vote'):r.style==='buzzer'?'buzzer':'';return{qid,ri,qi,r,q,graded:!why,why}})}
 function gradeTable(){const Q=gradedQs();const res={};Q.forEach(x=>res[x.qid]=result(x.qid));const {pt,tt}=totals();
- const ents=G.mode==='device'?G.teams.filter(t=>Object.values(G.players).some(p=>p.team===t.id)).map(t=>{const pid=Object.keys(G.players).find(k=>G.players[k].team===t.id);return{pid,name:t.name,team:t.name,total:tt[t.id]||0}})
+ let ents=G.mode==='device'?G.teams.filter(t=>Object.values(G.players).some(p=>p.team===t.id)).map(t=>{const pid=Object.keys(G.players).find(k=>G.players[k].team===t.id);return{pid,name:t.name,team:t.name,total:tt[t.id]||0}})
   :Object.entries(G.players).map(([pid,p])=>{const t=G.teams.find(x=>x.id===p.team);return{pid,name:p.name,team:t?t.name:'',total:pt[pid]||0}});
  for(const e of ents){e.f={};let sum=0,n=0,ans=0;for(const x of Q){const {pp,tp}=res[x.qid];let f=pp[e.pid]?.f;
    if(f==null&&G.mode!=='solo'){const tid=G.players[e.pid]?.team;const tpts=tp[tid];if(tpts&&x.graded&&!pp[e.pid]){const b=(x.q.points||1000)*(x.r.style==='double'?2:1);f=Math.max(0,Math.min(1,tpts.pts/b))}}
    const did=!!(G.ans[x.qid]||{})[e.pid]||pp[e.pid]!=null;if(did)ans++;
    e.f[x.qid]=f==null?(did?0:null):Math.max(0,Math.min(1,f));if(x.graded){sum+=e.f[x.qid]||0;n++}}
   e.pct=n?Math.floor(sum/n*100+1e-9):null;e.ans=ans}
+ if(G.roster){const seen=new Set();let out=[];for(const e of ents){const pids=G.mode==='device'?Object.keys(G.players).filter(k=>G.players[k].team===G.players[e.pid]?.team):[e.pid];const N=rosNames(pids);if(N.length){N.forEach(nm=>{seen.add(nm);out.push({...e,name:nm,via:e.name})})}else out.push(e)}
+  G.roster.filter(nm=>!seen.has(nm)).forEach(nm=>out.push({pid:null,name:nm,team:'',total:0,f:{},pct:null,ans:0,absent:true}));ents=out}
  ents.sort((a,b)=>(b.pct??-1)-(a.pct??-1)||b.total-a.total);return{Q,ents}}
 function resultsTable(){const {Q,ents}=gradeTable();const de=SL==='de';
  const head=[de?'Name':'Name',G.mode!=='teams'?null:de?'Team':'Team',de?'Richtig (%)':'Correct (%)',de?'Punkte im Spiel':'Game points',de?'Beantwortet':'Answered',...Q.map((x,i)=>`${x.ri+1}.${x.qi+1} ${(x.q.q||x.q.type).replace(/\s+/g,' ').slice(0,40)}${x.graded?'':' ('+(de?'nicht gewertet: ':'not graded: ')+x.why+')'}`)].filter(v=>v!==null);
- const rows=ents.map(e=>[e.name,G.mode!=='teams'?null:e.team,e.pct,e.total,e.ans+'/'+Q.length,...Q.map(x=>!x.graded?(e.f[x.qid]==null?'–':'✓'):e.f[x.qid]==null?'–':Math.round(e.f[x.qid]*100))].filter((v,i)=>!(i===1&&G.mode!=='teams')));
- const avg=[de?'Klassendurchschnitt':'Class average',G.mode!=='teams'?null:'',ents.length?Math.round(ents.reduce((a,e)=>a+(e.pct||0),0)/ents.length):'','','',...Q.map(x=>{if(!x.graded)return'';const v=ents.map(e=>e.f[x.qid]).filter(v=>v!=null);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*100):'–'})].filter((v,i)=>!(i===1&&G.mode!=='teams'));
+ const rows=ents.map(e=>[e.absent?e.name+(de?' (nicht dabei)':' (not in the game)'):e.name,G.mode!=='teams'?null:e.team,e.pct,e.total,e.ans+'/'+Q.length,...Q.map(x=>!x.graded?(e.f[x.qid]==null?'–':'✓'):e.f[x.qid]==null?'–':Math.round(e.f[x.qid]*100))].filter((v,i)=>!(i===1&&G.mode!=='teams')));
+ const avg=[de?'Klassendurchschnitt':'Class average',G.mode!=='teams'?null:'',(()=>{const P=ents.filter(e=>!e.absent);return P.length?Math.round(P.reduce((a,e)=>a+(e.pct||0),0)/P.length):''})(),'','',...Q.map(x=>{if(!x.graded)return'';const v=ents.filter(e=>!e.absent).map(e=>e.f[x.qid]).filter(v=>v!=null);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*100):'–'})].filter((v,i)=>!(i===1&&G.mode!=='teams'));
  const d=new Date(G.started||Date.now());const ds=d.toLocaleDateString(de?'de-DE':'en-GB')+' '+d.toLocaleTimeString(de?'de-DE':'en-GB',{hour:'2-digit',minute:'2-digit'});
  const meta=[[`Quiz Live — ${G.quiz.title||''}`],[ds+' · '+({solo:de?'Einzeln':'Solo',teams:de?'Teams, eigene Geräte':'Teams, own devices',device:de?'Ein Gerät pro Team':'One device per team'}[G.mode])],[de?'Prozent = Anteil richtiger Antworten (ohne Tempo-Bonus; Teilpunkte zählen anteilig; nicht beantwortet = 0).':'Percent = share of correct answers (no speed bonus; partial credit counts proportionally; no answer = 0).'],[]];
  return{meta,head,rows,avg,pi:G.mode==='teams'?2:1}}
@@ -713,6 +789,21 @@ function next(){if(!G)return;const s=curStep();saveResults();
  if(s.k==='end')return;
  go(G.pos+1)}
 
+/* --- jokers: 50:50 and double points, once per game per player (solo) or team --- */
+function jokOK(c,k){if(!G.jokers||!c||G.sub!=='open'||G.demo&&false)return false;const r=c.r,q=c.q;
+ if(isBuzz(c)||r.style==='wager'||G.vote&&G.vote.open||T2[q.type]?.noPoints||q.type==='poll'||q.type==='task')return false;
+ if(k==='5050')return q.type==='choice'&&q.options.length>=3&&q.correct.length===1&&!isConsensus(q,r);return true}
+function jokUsed(ent,k){for(const J of Object.values(G.jok||{}))if(J[ent]&&J[ent][k])return true;return false}
+function jokPer(c,pid){const ent=entKey(pid);const J=(G.jok[c.qid]||{})[ent]||{};const x={};
+ const avail=['5050','x2'].filter(k=>!J[k]&&!jokUsed(ent,k)&&jokOK(c,k));if(avail.length&&!(G.ans[c.qid]||{})[pid])x.jk=avail;
+ if(J['5050'])x.hide=J['5050'];if(J.x2)x.x2=1;return x}
+function useJoker(m){const c=curQ();if(!c||m.qid!==c.qid||!jokOK(c,m.k)||!G.players[m.pid])return;const ent=entKey(m.pid);if(jokUsed(ent,m.k))return;
+ if((G.ans[c.qid]||{})[m.pid])return;const J=((G.jok[c.qid]=G.jok[c.qid]||{})[ent]=G.jok[c.qid][ent]||{});
+ if(m.k==='5050'){const wrong=c.q.options.map((o,i)=>i).filter(i=>!c.q.correct.includes(i)).sort(()=>Math.random()-.5);J['5050']=wrong.slice(0,wrong.length-1).sort((a,b)=>a-b)}else J.x2=1;
+ const who=G.mode==='solo'?G.players[m.pid].name:(G.teams.find(t=>t.id===teamOf(m.pid))||{}).name||'?';
+ jokerFlash(who,m.k);sfx('pop');persist();pushView();render()}
+function jokerFlash(who,k){const d=document.createElement('div');d.className='jflash';d.innerHTML=`<b>${k==='x2'?'×2':'50:50'}</b><span>${esc(who)}</span>`;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+
 /* --- phone views --- */
 function pushView(){if(!G)return;const s=curStep();let all={s:'lobby'},per={};
  if(G.phase==='lobby')all={s:'lobby'};
@@ -729,7 +820,7 @@ function pushView(){if(!G)return;const s=curStep();let all={s:'lobby'},per={};
    if(isConsensus(c.q,c.r))all.cons=1;
    if(isBuzz(c)){const keep={s:'q',qid:c.qid,open:true,type:'buzz',label,mode:'once',t:all.t};if(all.q)keep.q=all.q;all=keep;const Q=buzzQueue(c.qid),cur=buzzCur(c.qid),acc=G.acc[c.qid]||{};
     for(const pid of Object.keys(G.players)){const e=Q.find(x=>x.ent===entKey(pid));per[pid]={bz:!e?null:acc['b:'+e.ent]===true?'won':acc['b:'+e.ent]===false?'out':cur&&cur.ent===e.ent?'cur':'wait',bzn:e?Q.indexOf(e)+1:null,bzMe:!!(e&&e.pid===pid),bzWho:e?(G.players[e.pid]||{}).name:null}}}
-   else for(const pid of Object.keys(G.players)){const x={};if(t2&&t2.per)Object.assign(x,t2.per(c,pid));
+   else for(const pid of Object.keys(G.players)){const x={};if(t2&&t2.per)Object.assign(x,t2.per(c,pid));if(G.jokers)Object.assign(x,jokPer(c,pid));
     if(c.q.clues&&c.q.clues.length){const sl=slotOf(c.qid,pid);x.clue=sl.all?c.q.clues.join('\n'):c.q.clues[sl.i%c.q.clues.length]}
     if(all.cons){const ids=membersOf(c.qid,teamOf(pid));const tv=c.q.options.map(()=>0);ids.forEach(id=>{const a=(G.ans[c.qid]||{})[id];if(a&&tv[a.a]!=null)tv[a.a]++});x.tv=tv;x.tn=ids.length}
     if(Object.keys(x).length)per[pid]=x}
@@ -1010,11 +1101,18 @@ const A={
  newquiz(){openEditor(normQuiz({title:UI==='de'?'Neues Quiz':'New quiz',lang:UI,folder:LV.q?'':LV.f,rounds:[{name:'',style:'classic',timer:20,qs:[newQ('choice',UI)]}]}))},
  setui(d){setUI(d.l)},
  tview(){TV.open()},
+ clopen(){classModal()},cledit(d){classModal(d.id)},clback(){classModal()},clclose(){modal=null;render()},
+ clsave(d){const name=($('#clname')?.value||'').trim().slice(0,30);const names=[...new Set(($('#clnames')?.value||'').split('\n').map(x=>x.replace(/\s+/g,' ').trim().slice(0,24)).filter(Boolean))].slice(0,200);
+  if(!name||!names.length){toast(UI==='de'?'Name und mindestens ein Name nötig':'A list name and at least one name are needed');return}
+  const L=CLS.all();if(d.id==='new'){const id=uid();L.push({id,name,names});if(SU)SU.cls=id}else{const c=L.find(x=>x.id===d.id);if(c){c.name=name;c.names=names}}CLS.save(L);classModal()},
+ cldel(d){ask(UI==='de'?'Diese Klassenliste löschen?':'Delete this class list?',()=>{CLS.save(CLS.all().filter(x=>x.id!==d.id));if(SU&&SU.cls===d.id)SU.cls='';classModal()},UI==='de'?'Löschen':'Delete')},
  eundo(){edUndo(true)},eredo(){edUndo(false)},
  async pldel(d){const L=(await IDB.get('pl:'+d.k))||[];L.splice(+d.i,1);await IDB.set('pl:'+d.k,L);await loadCustomSounds();modal=settingsHTML();render()},
  async pltest(d){const was=G;if(!G)G={sound:true};if(MUSIC){musicStop()}else{const r=await playBuf(d.k+'#'+d.i,{vol:mvol()});if(r){MUSIC=r;setTimeout(()=>{if(MUSIC===r)musicStop()},6000)}}if(!was)G=null},
  async rate(d){const z=quizzes[+d.i];const v=+d.v;if(z.rating===v)delete z.rating;else z.rating=v;try{await LIB.save(z,true)}catch(e){}refreshCards()},
  qstats(d){statsModal(+d.i)},
+ print(d){printModal(+d.i)},
+ printdo(d){modal=null;render();printQuiz(+d.i,d.k)},
  fixq(d){const z=quizzes[+d.i];const L=quizIssues(z);openEditor(z);if(L[0]){ed.tab=L[0].ri;ed.qi=L[0].qi;render();eoScroll()}},
  autohold(){AUTO.held=!AUTO.held;if(!AUTO.held)AUTO.until=Date.now()+AUTO.dur;autoSync();TV.post()},
  lfold(d){LV.f=d.f||'';LV.q='';lsSet('ql-libf',LV.f);render()},
@@ -1177,6 +1275,7 @@ document.addEventListener('input',e=>{const el=e.target,d=el.dataset;
  if(view==='edit'&&d.lines){setPath(ed.d,d.lines,el.value.split('\n').map(s=>s.trim()).filter(Boolean));ed.dirty=true;refreshSide();return}
  if(view==='setup'&&d.tn!=null){SU.names[+d.tn]=el.value;return}});
 document.addEventListener('change',e=>{const el=e.target,d=el.dataset;
+ if(d.sucls!=null&&SU){SU.cls=el.value;return}
  if(d.libsort){LV.sort=el.value;lsSet('ql-sort',LV.sort);refreshCards();return}
  if(view==='setup'&&d.su){SU[d.su]=el.type==='checkbox'?el.checked:el.type==='number'?Math.max(0,Math.min(30,+el.value||0)):el.value;render();return}
  if(el.id==='impf'&&el.files.length){importFiles([...el.files]);return}
@@ -1226,5 +1325,5 @@ window.addEventListener('beforeunload',e=>{if(view==='edit'&&ed?.dirty){e.preven
 window.addEventListener('focus',async()=>{if(view==='lib'&&!modal&&LIB.mode==='dir'){await loadLib();render()}});
 (async()=>{if(location.hash==='#teacher'){teacherClient();return}TV.init();await LIB.init();if(!lsGet('ql-seen',0)&&/^https?:$/.test(location.protocol)&&!/claudeusercontent|claude\.ai/.test(location.host))setTimeout(()=>{if(!modal)guideModal()},600);await loadCustomSounds();try{G=await IDB.get('game')||null}catch(e){G=null}if(G&&G.demo){G=null;IDB.del('game')}if(G){if(!G.steps)G.steps=steps();SL=G.quiz.lang;if(G.timer)G.timer.run=false}await loadLib();render();if(G)connect()})();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-window.__QL={playSong,get AUDIO(){return AUD},get G(){return G},LIB,loadLib,get quizzes(){return quizzes},get AUD(){return AUD},A,result,totals,getBuf,grade:(q,a)=>grade(q,a),resultsCSV,gradeTable};
+window.__QL={sheetHTML,playSong,get AUDIO(){return AUD},get G(){return G},LIB,loadLib,get quizzes(){return quizzes},get AUD(){return AUD},A,result,totals,getBuf,grade:(q,a)=>grade(q,a),resultsCSV,gradeTable};
 })();
