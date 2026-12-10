@@ -56,7 +56,7 @@ const LIB={dir:null,needPerm:false,
   for(const q of out)if(q.folder){const p=q.folder.split('/');for(let i=1;i<=p.length;i++)F.add(p.slice(0,i).join('/'))}
   this.folders=[...F].sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:'base',numeric:true}));
   return out.sort((a,b)=>(b.updated||0)-(a.updated||0))},
- async save(q){q.updated=Date.now();const data=clone(q);delete data._file;if(!data.folder)delete data.folder;
+ async save(q,keepTime){if(!keepTime||!q.updated)q.updated=Date.now();const data=clone(q);delete data._file;if(!data.folder)delete data.folder;
   if(this.mode==='dir'){const target=q.folder||'';const cur=q._file?q._file.split('/').slice(0,-1).join('/'):null;const dh=await this.dirAt(target,true);
    let name=q._file&&cur===target?q._file.split('/').pop():null;
    if(!name){const base=slug(q.title);name=base+'.json';let k=2;while(await this.exists(dh,name))name=`${base}-${k++}.json`}
@@ -109,7 +109,7 @@ function normQ(c){c=c&&typeof c==='object'?c:{};const type=TYPES[c.type]?c.type:
  return q}
 function normQuiz(z){z=z&&typeof z==='object'?z:{};
  const rounds=(Array.isArray(z.rounds)?z.rounds:[]).map(r=>({id:String(r?.id||uid()),name:String(r?.name??''),...(/^#[0-9a-f]{6}$/i.test(r?.color||'')?{color:r.color}:{}),style:STYLES[r?.style]?r.style:'classic',timer:Number.isFinite(+r?.timer)?Math.max(0,+r.timer):20,qs:(Array.isArray(r?.qs??r?.questions)?(r.qs??r.questions):[]).map(normQ)}));
- return{v:1,id:String(z.id||uid()),title:String(z.title||'Quiz'),subtitle:String(z.subtitle||''),lang:z.lang==='de'?'de':'en',phoneQ:!!z.phoneQ,...(typeof z.cover==='string'&&/^(data:image\/|https?:\/\/)/.test(z.cover)?{cover:z.cover}:{}),updated:+z.updated||0,...(cleanFolder(z.folder)?{folder:cleanFolder(z.folder)}:{}),rounds:rounds.length?rounds:[{id:uid(),name:'',style:'classic',timer:20,qs:[]}],...(z._file?{_file:z._file}:{})}}
+ return{v:1,id:String(z.id||uid()),title:String(z.title||'Quiz'),subtitle:String(z.subtitle||''),lang:z.lang==='de'?'de':'en',phoneQ:!!z.phoneQ,...(typeof z.cover==='string'&&/^(data:image\/|https?:\/\/)/.test(z.cover)?{cover:z.cover}:{}),updated:+z.updated||0,...(cleanFolder(z.folder)?{folder:cleanFolder(z.folder)}:{}),...(z.rating>=1&&z.rating<=5?{rating:Math.round(z.rating)}:{}),...(z.stats&&Array.isArray(z.stats.plays)?{stats:{plays:z.stats.plays.filter(p=>p&&typeof p==='object').slice(-30)}}:{}),rounds:rounds.length?rounds:[{id:uid(),name:'',style:'classic',timer:20,qs:[]}],...(z._file?{_file:z._file}:{})}}
 
 /* Import: Quiz Live JSON (one quiz or a list) or Quiz Board sets / a whole Quiz Board file */
 function parseImport(txt){txt=String(txt).trim();const m=txt.match(/<script id="game-data" type="application\/json">([\s\S]*?)<\/script>/);if(m)txt=m[1];
@@ -182,7 +182,7 @@ function render0(){
  const keep=document.activeElement;const kid=keep&&keep.dataset&&(keep.dataset.f||keep.id)?(keep.dataset.f?'[data-f="'+keep.dataset.f+'"]':'#'+keep.id):null;const sel=kid&&'selectionStart' in keep?[keep.selectionStart,keep.selectionEnd]:null;
  const sy=window.scrollY;
  if(view==='lib')app.innerHTML=libHTML();
- else if(view==='edit')app.innerHTML=edHTML();
+ else if(view==='edit'){edSnap();app.innerHTML=edHTML()}
  else if(view==='setup')app.innerHTML=setupHTML();
  else if(view==='game'){const k=G.pos+'|'+G.sub+'|'+(modal?1:0);const h=stageHTML();if(render.gk===k&&app.firstElementChild&&!modal)morph(app,h);else app.innerHTML=h;render.gk=modal?null:k}
  if(modal)app.insertAdjacentHTML('beforeend',modal);
@@ -193,6 +193,26 @@ function render0(){
  if(TV.ch)TV.post();
 }
 
+/* =================== RATINGS & STATISTICS ===================
+   Stored inside the quiz itself (rating, stats.plays), so they travel with the file.
+   A play is recorded when a live game reaches the podium; students' stars arrive afterwards. */
+function libQuiz(id){return quizzes.find(q=>q.id===id)}
+function playRec(){if(!G||G.demo)return null;const z=libQuiz(G.quiz.id);if(!z)return null;z.stats=z.stats||{plays:[]};const id=G.pin+'-'+(G.started||0);
+ let p=z.stats.plays.find(x=>x.id===id);if(!p){p={id,d:G.started||Date.now()};z.stats.plays.push(p);z.stats.plays=z.stats.plays.slice(-30)}return[z,p]}
+function recordPlay(){const r=playRec();if(!r)return;const [z,p]=r;try{const {ents}=gradeTable();const P=ents.map(e=>e.pct).filter(x=>x!=null);p.pct=P.length?Math.round(P.reduce((a,b)=>a+b,0)/P.length):null}catch(e){}
+ p.min=Math.max(1,Math.round((Date.now()-(G.started||Date.now()))/60000));p.n=Object.keys(G.players).length;p.mode=G.mode;statSave(z)}
+function recordRate(pid,v){v=Math.round(+v);if(!(v>=1&&v<=5)||!G)return;G.rates=G.rates||{};G.rates[pid]=v;persist();const r=playRec();if(!r)return;const vals=Object.values(G.rates);r[1].rs=vals.reduce((a,b)=>a+b,0);r[1].rn=vals.length;statSave(r[0])}
+function statSave(z){clearTimeout(statSave.t);statSave.t=setTimeout(()=>LIB.save(z,true).catch(()=>{}),800)}
+function quizStats(z){const P=(z.stats&&z.stats.plays)||[];const n=P.length;const avg=k=>{const v=P.map(p=>p[k]).filter(x=>x!=null);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null};
+ const rs=P.reduce((a,p)=>a+(p.rs||0),0),rn=P.reduce((a,p)=>a+(p.rn||0),0);return{n,last:n?Math.max(...P.map(p=>p.d||0)):null,pct:avg('pct'),min:avg('min'),stud:rn?Math.round(rs/rn*10)/10:null,votes:rn,P}}
+function starsHTML(z,i){const r=z.rating||0;return`<span class="stars" role="group" aria-label="Your rating">${[1,2,3,4,5].map(v=>`<button class="st${v<=r?' on':''}" data-act="rate" data-i="${i}" data-v="${v}" title="${v} ★">★</button>`).join('')}</span>`}
+function statsModal(i){const z=quizzes[i];const S=quizStats(z);const de=UI==='de';const D=t=>new Date(t).toLocaleDateString(de?'de-DE':'en-GB',{day:'numeric',month:'short',year:'numeric'});
+ const nq=z.rounds.reduce((a,r)=>a+r.qs.length,0);
+ modal=`<div class="mbg"><div class="mod"><h3 translate="no">${esc(z.title)}</h3>
+ <div class="kpis"><div><b>${S.n}</b><span>${de?'mal gespielt':S.n===1?'game played':'games played'}</span></div><div><b>${S.pct!=null?S.pct+' %':'–'}</b><span>${de?'richtig im Schnitt':'correct on average'}</span></div><div><b>${S.min!=null?S.min+' min':'–'}</b><span>${de?'Dauer im Schnitt':'average length'}</span></div><div><b>${S.stud!=null?S.stud+' ★':'–'}</b><span>${S.votes?`${de?'Schüler*innen':'students'} (${S.votes})`:(de?'noch keine Schülerwertung':'no student rating yet')}</span></div></div>
+ ${S.n?`<table class="stt"><tr><th>${de?'Datum':'Date'}</th><th>${de?'Mitspielende':'Players'}</th><th>${de?'richtig':'correct'}</th><th>${de?'Dauer':'Length'}</th><th>★</th></tr>${S.P.slice().reverse().map(p=>`<tr><td>${D(p.d)}</td><td>${p.n??'–'}</td><td>${p.pct!=null?p.pct+' %':'–'}</td><td>${p.min?p.min+' min':'–'}</td><td>${p.rn?Math.round(p.rs/p.rn*10)/10:'–'}</td></tr>`).join('')}</table>`:`<p class="small">${de?'Statistiken erscheinen, sobald das Quiz einmal live gespielt wurde (die Demo zählt nicht).':'Statistics appear once the quiz has been played live (demo games don’t count).'}</p>`}
+ <p class="small">${nq} ${de?'Fragen':'questions'} · ${de?'zuletzt bearbeitet':'last edited'} ${z.updated?D(z.updated):'–'}${S.last?` · ${de?'zuletzt gespielt':'last played'} ${D(S.last)}`:''}</p>
+ <div class="row"><button data-act="mclose">${de?'Schließen':'Close'}</button></div></div></div>`;render()}
 /* =================== AUTO-ADVANCE ===================
    Title cards and standings move on by themselves after a few seconds; the countdown sits next to Next.
    Click it (or press P) to hold the screen, click Next to skip the wait. */
@@ -304,6 +324,7 @@ function quizHay(q){if(!q._hay)q._hay=fold([q.title,q.subtitle,q.folder,...q.rou
 function libList(){const words=fold(LV.q).split(/\s+/).filter(Boolean);let L=quizzes.map((q,i)=>[q,i]);
  if(words.length)L=L.filter(([q])=>{const h=quizHay(q);return words.every(w=>h.includes(w))});
  else if(LV.f)L=L.filter(([q])=>q.folder===LV.f||(q.folder||'').startsWith(LV.f+'/'));
+ if(LV.sort==='stars')L.sort((a,b)=>(b[0].rating||0)-(a[0].rating||0)||(quizStats(b[0]).stud||0)-(quizStats(a[0]).stud||0));
  if(LV.sort==='az')L.sort((a,b)=>a[0].title.localeCompare(b[0].title,undefined,{sensitivity:'base',numeric:true}));
  return L}
 const fCount=f=>quizzes.filter(q=>q.folder===f||(q.folder||'').startsWith(f+'/')).length;
@@ -315,14 +336,14 @@ function folderSide(){const F=LIB.folders;
  ${F.length?'':`<p class="small fhint">Folders keep quizzes apart — e.g. Englisch › 9e, Kunst › Q1.</p>`}
  <p class="small fhint">Drag a quiz onto a folder to move it.</p></aside>`}
 function cardHTML(q,i){const n=q.rounds.reduce((a,r)=>a+r.qs.length,0);const showF=q.folder&&(LV.q||q.folder!==LV.f);
- return`<section class="card qcard" draggable="true" data-qdrag="${i}">${q.cover?`<div class="qthumb" style="background-image:url('${esc(q.cover)}')"></div>`:''}<div class="band">${q.rounds.map((r,ri)=>`<i style="background:${rColor(r,ri)}"></i>`).join('')}</div>${(()=>{const L=quizIssues(q);return L.length?`<button class="qwarn" data-act="fixq" data-i="${i}" title="${esc(issueText(q,L))}">! <span>${L.length}</span></button>`:''})()}<div class="in">${showF?`<span class="fchip" translate="no">📁 ${esc(q.folder.replace(/\//g,' › '))}</span>`:''}<h3 translate="no">${esc(q.title)}</h3><p class="small" style="margin:0"><span translate="no">${esc(q.subtitle||'')}${q.subtitle?' · ':''}</span>${q.rounds.length} round${q.rounds.length>1?'s':''} · ${n} question${n===1?'':'s'} · ${q.lang.toUpperCase()}</p>
-  <div class="row">${CFG.server?`<button class="pri" data-act="play" data-i="${i}" ${n?'':'disabled'}>▶ Play</button><button data-act="demo" data-i="${i}" ${n?'':'disabled'} title="Try it with simulated students — no server needed">Demo</button>`:`<button class="pri" data-act="demo" data-i="${i}" ${n?'':'disabled'} title="Simulated students — no server needed">▶ Demo</button><button data-act="play" data-i="${i}" ${n?'':'disabled'} title="Needs your game server (Settings)">Play live</button>`}<button data-act="edit" data-i="${i}">Edit</button><button class="ghost" data-act="dupe" data-i="${i}">Duplicate</button><button class="ghost" data-act="lmove" data-i="${i}">Move…</button><button class="ghost" data-act="export" data-i="${i}">Export</button><button class="ghost" data-act="del" data-i="${i}">Delete</button></div></div></section>`}
+ return`<section class="card qcard" draggable="true" data-qdrag="${i}">${q.cover?`<div class="qthumb" style="background-image:url('${esc(q.cover)}')"></div>`:''}<div class="band">${q.rounds.map((r,ri)=>`<i style="background:${rColor(r,ri)}"></i>`).join('')}</div>${(()=>{const L=quizIssues(q);return L.length?`<button class="qwarn" data-act="fixq" data-i="${i}" title="${esc(issueText(q,L))}">! <span>${L.length}</span></button>`:''})()}<div class="in">${showF?`<span class="fchip" translate="no">📁 ${esc(q.folder.replace(/\//g,' › '))}</span>`:''}<div class="qhead"><h3 translate="no">${esc(q.title)}</h3>${starsHTML(q,i)}</div><p class="small" style="margin:0"><span translate="no">${esc(q.subtitle||'')}${q.subtitle?' · ':''}</span>${q.rounds.length} round${q.rounds.length>1?'s':''} · ${n} question${n===1?'':'s'} · ${q.lang.toUpperCase()}</p>
+  <div class="row">${CFG.server?`<button class="pri" data-act="play" data-i="${i}" ${n?'':'disabled'}>▶ Play</button><button data-act="demo" data-i="${i}" ${n?'':'disabled'} title="Try it with simulated students — no server needed">Demo</button>`:`<button class="pri" data-act="demo" data-i="${i}" ${n?'':'disabled'} title="Simulated students — no server needed">▶ Demo</button><button data-act="play" data-i="${i}" ${n?'':'disabled'} title="Needs your game server (Settings)">Play live</button>`}<button data-act="edit" data-i="${i}">Edit</button><button class="ghost" data-act="dupe" data-i="${i}">Duplicate</button><button class="ghost" data-act="lmove" data-i="${i}">Move…</button><button class="ghost" data-act="qstats" data-i="${i}" title="Statistics">📊</button><button class="ghost" data-act="export" data-i="${i}">Export</button><button class="ghost" data-act="del" data-i="${i}">Delete</button></div></div></section>`}
 function cardsHTML(){if(!quizzes.length)return`<div class="card empty">No quizzes yet. Create one, import a Quiz Live / Quiz Board file — or <button class="pri" data-act="addsample" style="margin-left:6px">Add the sample quiz</button></div>`;
  const L=libList();if(!L.length)return LV.q?`<div class="card empty">Nothing found for “<span translate="no">${esc(LV.q)}</span>”.</div>`:`<div class="card empty">No quizzes in this folder yet. <button class="pri" data-act="newquiz" style="margin-left:6px">+ New quiz here</button></div>`;
  return L.map(([q,i])=>cardHTML(q,i)).join('')}
 function libBody(){if(LV.f&&!LIB.folders.includes(LV.f))LV.f='';
  const where=LV.q?`<b>${libList().length}</b> found in all folders`:LV.f?`<span translate="no">${esc(LV.f.replace(/\//g,' › '))}</span>`:'All quizzes';
- return`<div class="lib2">${folderSide()}<div><div class="lbar"><input type="search" id="libsearch" data-libsearch="1" placeholder="Search titles, questions and answers…" value="${esc(LV.q)}" autocomplete="off"><select data-libsort="1" aria-label="Sort"><option value="new"${LV.sort==='new'?' selected':''}>Recently edited</option><option value="az"${LV.sort==='az'?' selected':''}>Title A–Z</option></select></div>
+ return`<div class="lib2">${folderSide()}<div><div class="lbar"><input type="search" id="libsearch" data-libsearch="1" placeholder="Search titles, questions and answers…" value="${esc(LV.q)}" autocomplete="off"><select data-libsort="1" aria-label="Sort"><option value="new"${LV.sort==='new'?' selected':''}>Recently edited</option><option value="az"${LV.sort==='az'?' selected':''}>Title A–Z</option><option value="stars"${LV.sort==='stars'?' selected':''}>Best rated</option></select></div>
  <p class="small lwhere" id="lwhere">${where}</p><div class="libs" id="libs">${cardsHTML()}</div></div></div>`}
 function refreshCards(){const c=$('#libs'),w=$('#lwhere');if(!c){render();return}c.innerHTML=cardsHTML();if(w)w.innerHTML=LV.q?`<b>${libList().length}</b> found in all folders`:LV.f?`<span translate="no">${esc(LV.f.replace(/\//g,' › '))}</span>`:'All quizzes';const s=$('.fside');if(s)s.outerHTML=folderSide()}
 function folderModal(title,val,cb,okLabel){modal=`<div class="mbg"><div class="mod"><h3>${esc(title)}</h3><label><span class="lbl">Name</span><input id="fname" value="${esc(val||'')}" maxlength="40" autocomplete="off"></label><p class="small">Tip: “Englisch/9e” creates a folder inside a folder.</p><div class="row"><button class="pri" data-act="fok">${esc(okLabel||'Create')}</button><button data-act="mclose">Cancel</button></div></div></div>`;folderModal.cb=cb;render();setTimeout(()=>{const i=$('#fname');i?.focus();i?.select()},30)}
@@ -334,7 +355,11 @@ async function moveQuiz(i,f){const q=quizzes[i];if(!q)return;f=cleanFolder(f);if
 
 
 /* =================== EDITOR =================== */
-function openEditor(q){ed={d:clone(q),tab:0,qi:q.rounds[0]&&q.rounds[0].qs.length?0:-1,meta:false,dirty:false,multi:{}};view='edit';render();window.scrollTo(0,0)}
+/* undo/redo in the editor: snapshots of the quiz, taken after each change (typing is grouped) */
+const UNDO={stack:[],redo:[],last:null,t:null};
+function edSnap(){if(!ed)return;const j=JSON.stringify(ed.d);if(UNDO.last===null){UNDO.last=j;return}if(j!==UNDO.last){UNDO.stack.push(UNDO.last);if(UNDO.stack.length>30)UNDO.stack.shift();UNDO.redo=[];UNDO.last=j}}
+function edUndo(back){edSnap();const from=back?UNDO.stack:UNDO.redo,to=back?UNDO.redo:UNDO.stack;if(!from.length){toast(back?'Nothing to undo':'Nothing to redo');return}to.push(UNDO.last);UNDO.last=from.pop();ed.d=JSON.parse(UNDO.last);ed.dirty=true;ed.meta=false;render();refreshSide()}
+function openEditor(q){UNDO.stack=[];UNDO.redo=[];UNDO.last=null;ed={d:clone(q),tab:0,qi:q.rounds[0]&&q.rounds[0].qs.length?0:-1,meta:false,dirty:false,multi:{}};view='edit';render();window.scrollTo(0,0)}
 const TICON={choice:'☑',typed:'⌨',number:'#',order:'⇅',match:'⇄',gap:'▭',errors:'🔍',hotspot:'🎯',open:'✎',argue:'💬',sketch:'🎨',poll:'📊',race:'🏁',list:'📋',relay:'🔁',task:'🎭',hilo:'↕',timeline:'⏳',odd:'🧩'};
 const QPICK=[['Questions',[['choice','Multiple choice','2–6 answers, one or more correct'],['tf','True / false','Two answers'],['typed','Typed answer','Students type a word or phrase'],['gap','Gap fill','A text with gaps'],['errors','Error hunt','Tap the mistake in a sentence'],['number','Number','Estimate — close answers score too'],['order','Put in order','Sort items into the right order'],['match','Match pairs','Words and meanings, pictures …'],['hotspot','Tap the image','Find the right spot in a picture'],['hilo','Higher or lower','Older or newer, more or less …'],['timeline','Timeline','Place an event between fixed dates'],['odd','Odd one out','Multiple choice: which one doesn’t belong?']]],
  ['Creative',[['open','Open answer','Free answer — you judge'],['argue','Best argument','Answers, then a class vote'],['sketch','Sketch','Draw, then vote'],['poll','Poll / word cloud','Opinions, no right answer']]],
@@ -388,10 +413,10 @@ function edHTML(){const d=ed.d;if(ed.tab>=d.rounds.length)ed.tab=d.rounds.length
  else{const all=[];d.rounds.forEach((x,ri)=>x.qs.forEach((_,qi)=>all.push([ri,qi])));const k=all.findIndex(([a,b])=>a===ed.tab&&b===ed.qi);
   center=`<div class="enav"><button class="ghost" data-act="enav" data-d="-1" ${k>0?'':'disabled'}>◂ Previous</button><span><b translate="no">${esc(r.name||(UI==='de'?'Runde ':'Round ')+(ed.tab+1))}</b> · question ${ed.qi+1} of ${r.qs.length}</span><button class="ghost" data-act="enav" data-d="1" ${k<all.length-1?'':'disabled'}>Next ▸</button></div>${qEd(r.qs[ed.qi],ed.qi,r)}
   <div class="row" style="justify-content:center;margin-top:6px"><button class="ghost" data-act="eaddpick" data-r="${ed.tab}">+ Add a question to this round</button></div>`}
- return`<div class="ed"><div class="edbar"><h2 translate="no">${esc(d.title||'Untitled')}${ed.dirty?' •':''}</h2><span class="small">${d.rounds.length} round${d.rounds.length>1?'s':''} · ${nq} question${nq===1?'':'s'}</span>${waitingQs().length?`<span class="fbtn"><button tabindex="-1" class="pri picbtn">🖼 Add ${waitingQs().length} missing picture${waitingQs().length>1?'s':''}…</button><input type="file" accept="image/*" multiple data-picmany="1"></span>`:''}<button class="ghost" data-act="eguide">Copy format guide</button><button class="ghost" data-act="ecopy">Copy JSON</button><button class="ghost" data-act="eclose">Close</button><button data-act="esave">Save</button><button class="pri" data-act="esaveplay">Save & play ▸</button></div>
+ return`<div class="ed"><div class="edbar"><h2 translate="no">${esc(d.title||'Untitled')}${ed.dirty?' •':''}</h2><span class="small">${d.rounds.length} round${d.rounds.length>1?'s':''} · ${nq} question${nq===1?'':'s'}</span>${waitingQs().length?`<span class="fbtn"><button tabindex="-1" class="pri picbtn">🖼 Add ${waitingQs().length} missing picture${waitingQs().length>1?'s':''}…</button><input type="file" accept="image/*" multiple data-picmany="1"></span>`:''}<span class="seg undo"><button data-act="eundo" title="Undo (Ctrl+Z)">↶</button><button data-act="eredo" title="Redo (Ctrl+Y)">↷</button></span><button class="ghost" data-act="eguide">Copy format guide</button><button class="ghost" data-act="ecopy">Copy JSON</button><button class="ghost" data-act="eclose">Close</button><button data-act="esave">Save</button><button class="pri" data-act="esaveplay">Save & play ▸</button></div>
  ${songs?`<div class="songbar">🎵 ${songs} song${songs>1?'s are':' is'} not linked yet. <button data-act="songlinkall">${ed.linking?'Linking…':'Link automatically'}</button><span class="small">Picks the top search result — test each with ▶ afterwards.</span></div>`:''}
  <div class="ed3"><nav class="eo" id="eo" aria-label="Quiz outline">${outlineHTML()}</nav><div class="ec" style="--rc:${rc}">${center}</div><aside class="pv" id="pv"><span class="lbl">Preview</span>${pvHTML()}</aside></div></div>`}
-function refreshSide(){clearTimeout(refreshSide.t);refreshSide.t=setTimeout(()=>{if(view!=='edit'||!ed)return;const o=$('#eo'),p=$('#pv');if(o){const s=o.scrollTop;o.innerHTML=outlineHTML();o.scrollTop=s}if(p)p.innerHTML='<span class="lbl">Preview</span>'+pvHTML()},150)}
+function refreshSide(){clearTimeout(UNDO.t);UNDO.t=setTimeout(edSnap,700);clearTimeout(refreshSide.t);refreshSide.t=setTimeout(()=>{if(view!=='edit'||!ed)return;const o=$('#eo'),p=$('#pv');if(o){const s=o.scrollTop;o.innerHTML=outlineHTML();o.scrollTop=s}if(p)p.innerHTML='<span class="lbl">Preview</span>'+pvHTML()},150)}
 function eoScroll(){setTimeout(()=>{const el=app.querySelector('.eoq.on,.eorh.on');el?.scrollIntoView({block:'nearest'})},20)}
 function qEd(q,qi,r){const p=`rounds.${ed.tab}.qs.${qi}`;const warn=qWarn(q);
  let body='';
@@ -431,7 +456,7 @@ function cleanQuiz(d){const q=normQuiz(d);q.rounds.forEach(r=>r.qs.forEach(x=>{i
 
 /* =================== GAME SETUP =================== */
 function openSetup(q,demo=false){const last=lsGet('ql-setup',{});const lang=q.lang;
- SU={demo,pace:last.pace||'q',bots:last.bots||8,quiz:clone(q),mode:last.mode||'teams',nteams:last.nteams||4,names:last.names||[],icons:last.icons||ICON_KEYS.slice(0,6),assign:last.assign||'choose',selfname:last.selfname,bonus:last.bonus??true,sound:last.sound??true,music:last.music??true,auto:last.auto??true,phoneQ:q.phoneQ,intro:last.intro??true,mixA:last.mixA??true,autonext:last.autonext??true,autoreveal:!!last.autoreveal};
+ SU={demo,pace:last.pace||'q',bots:last.bots||8,quiz:clone(q),mode:last.mode||'teams',nteams:last.nteams||4,names:last.names||[],icons:last.icons||ICON_KEYS.slice(0,6),assign:last.assign||'choose',selfname:last.selfname,bonus:last.bonus??true,sound:last.sound??true,music:last.music??true,auto:last.auto??true,phoneQ:q.phoneQ,intro:last.intro??true,mixA:last.mixA??true,autonext:last.autonext??true,autoreveal:!!last.autoreveal,calm:!!last.calm};
  view='setup';render()}
 /* new answer order for every game; 2-option questions (true/false) keep theirs */
 function mixAnswers(quiz){for(const r of quiz.rounds)for(const q of r.qs){if(q.type!=='choice'||!q.options||q.options.length<3)continue;
@@ -454,6 +479,7 @@ function setupHTML(){const s=SU,dn=teamNames(s.quiz.lang);const n=s.quiz.rounds.
  <label class="chk"><input type="checkbox" data-su="mixA" ${s.mixA?'checked':''}><span>Shuffle the answers (new order every game; true/false stays as it is)</span></label>
  <label class="chk"><input type="checkbox" data-su="autonext" ${s.autonext?'checked':''}><span>Move on automatically after title cards and standings (about 6 s — click the countdown to pause)</span></label>
  <label class="chk"><input type="checkbox" data-su="autoreveal" ${s.autoreveal?'checked':''}><span>Also move on 10 s after each answer is revealed (for fast rounds without discussion)</span></label>
+ <label class="chk"><input type="checkbox" data-su="calm" ${s.calm?'checked':''}><span>Calm screen — no moving background, ripples or confetti</span></label>
  <label class="chk"><input type="checkbox" data-su="intro" ${s.intro?'checked':''}><span>Title cards for the game and each round</span></label>
  <label class="chk"><input type="checkbox" data-su="sound" ${s.sound?'checked':''}><span>Sounds</span></label>
  ${s.demo?`<label><span class="lbl">Simulated students</span><input type="number" min="0" max="30" data-su="bots" value="${s.bots}"></label><p class="small">You can also play along in the phone preview.</p>`:''}
@@ -471,10 +497,10 @@ function curQ(){const s=curStep();if(!s||s.k!=='q')return null;return{q:G.quiz.r
 function noServer(){modal=`<div class="mbg"><div class="mod"><h3>${CFG.server?'The game server can’t be reached':'No game server set'}</h3><p>A live game needs your Cloudflare game server (Settings). Inside Claude’s page viewer only the <b>Demo</b> works — it runs without a server, with simulated students and a phone preview.</p><div class="row"><button class="pri" data-act="todemo">Start the demo instead</button><button class="ghost" data-act="settings">Settings</button><button class="ghost" data-act="mclose">Close</button></div></div></div>`;render()}
 async function startGame(){const s=SU;
  if(!CFG.server&&!s.demo){noServer();return}
- lsSet('ql-setup',{autonext:s.autonext,autoreveal:s.autoreveal,mixA:s.mixA,selfname:s.selfname,pace:s.pace,bots:s.bots,music:s.music,mode:s.mode,nteams:s.nteams,names:s.names,icons:s.icons,assign:s.assign,bonus:s.bonus,sound:s.sound,auto:s.auto,intro:s.intro});
+ lsSet('ql-setup',{calm:s.calm,autonext:s.autonext,autoreveal:s.autoreveal,mixA:s.mixA,selfname:s.selfname,pace:s.pace,bots:s.bots,music:s.music,mode:s.mode,nteams:s.nteams,names:s.names,icons:s.icons,assign:s.assign,bonus:s.bonus,sound:s.sound,auto:s.auto,intro:s.intro});
  let room;if(s.demo)room={pin:'000000',key:'demo'};else try{const r=await fetch(CFG.server.replace(/\/$/,'')+'/api/room',{method:'POST',headers:{'X-Staff-Code':CFG.staff||''}});if(r.status===401){staffModal(true);return}if(!r.ok)throw 0;room=await r.json()}catch(e){noServer();return}
  const dn=teamNames(s.quiz.lang);
- G={autonext:!!s.autonext,autoreveal:!!s.autoreveal,started:Date.now(),demo:!!s.demo,bots:s.bots,phone:!!s.demo,quiz:s.quiz,pin:room.pin,key:room.key,server:(CFG.server||location.origin).replace(/\/$/,''),mode:s.mode,assign:s.mode==='teams'?s.assign:'choose',selfname:s.mode!=='solo'&&(s.selfname??true),bonus:s.mode==='teams'&&s.bonus,sound:s.sound,music:s.music,pace:s.pace,auto:s.auto,phoneQ:s.phoneQ,intro:s.intro,
+ G={calm:!!s.calm,autonext:!!s.autonext,autoreveal:!!s.autoreveal,started:Date.now(),demo:!!s.demo,bots:s.bots,phone:!!s.demo,quiz:s.quiz,pin:room.pin,key:room.key,server:(CFG.server||location.origin).replace(/\/$/,''),mode:s.mode,assign:s.mode==='teams'?s.assign:'choose',selfname:s.mode!=='solo'&&(s.selfname??true),bonus:s.mode==='teams'&&s.bonus,sound:s.sound,music:s.music,pace:s.pace,auto:s.auto,phoneQ:s.phoneQ,intro:s.intro,
   teams:s.mode==='solo'?[]:Array.from({length:s.nteams},(_,i)=>({id:i,name:(s.names[i]||dn[i]).trim()||dn[i],color:COLORS[i],icon:s.icons[i]||ICON_KEYS[i],adj:0})),
   players:{},phase:'lobby',pos:-1,sub:null,ans:{},acc:{},shuf:{},mem:{},done:{},timer:{total:0,left:0,run:false},padj:{}};
  if(s.mixA)mixAnswers(G.quiz);G.steps=steps();view='game';SL=G.quiz.lang;persist();setTimeout(()=>musicPlay('lobby'),400);if(G.demo){DEMO.start(G.bots)}connect();if(G.demo)DEMO.spawnBots();render()}
@@ -497,6 +523,7 @@ function onNet(m){if(!G)return;
  if(m.t==='sync'||m.t==='players'){const old=G.players;G.players={};for(const p of m.players){G.players[p.pid]={...(old[p.pid]||{}),name:p.name,team:p.team,on:p.on}}
   if(m.t==='sync'&&m.q&&m.q.qid){const c=curQ();if(c&&c.qid===m.q.qid){G.ans[c.qid]={...(G.ans[c.qid]||{}),...m.ans}}}
   autoAssign();persist();if(m.t==='players'&&G.phase==='lobby'&&Object.keys(G.players).length>Object.keys(old).length)sfx('join');if(G.phase==='lobby'||G.sub==='open')softRender();checkAll();return}
+ if(m.t==='answer'&&typeof m.qid==='string'&&m.qid.endsWith('#rate')){recordRate(m.pid,m.a);return}
  if(m.t==='answer'){const c=curQ();if(!c)return;if(G.vote&&m.qid===G.vote.key){(G.ans[m.qid]=G.ans[m.qid]||{})[m.pid]={a:m.a,ms:m.ms};persist();sfx('pop');render();return}if(G.sub==='wager'&&m.qid===c.qid+'#w'){(G.ans[m.qid]=G.ans[m.qid]||{})[m.pid]={a:m.a,ms:m.ms};persist();sfx('pop');render();return}
  if(c.qid!==m.qid)return;if(ansMode(c)!=='once')pushSoon();(G.ans[m.qid]=G.ans[m.qid]||{})[m.pid]={a:m.a,ms:m.ms};persist();
  if(T2[c.q.type]?.onAns){if(G.sub==='open')T2[c.q.type].onAns(c,m.pid,m.a,m.ms);return}
@@ -588,7 +615,7 @@ function go(pos){G.pos=pos;const s=curStep();G.sub=null;stopTimer();stopAudio();
  if(s.k==='q'){if(isWager(curQ()))startWager();else openQ()}
  if(s.k==='hard'&&!hardList().length)return go(pos+1);
  if(s.k==='hard')sfx('reveal');
- if(s.k==='end'){G.phase='end';sfx('win');setTimeout(()=>{if(G&&G.phase==='end')musicPlay('endmusic')},5200)}
+ if(s.k==='end'){G.phase='end';sfx('win');recordPlay();setTimeout(()=>FX.confetti(120),900);setTimeout(()=>{if(G&&G.phase==='end')musicPlay('endmusic')},5200)}
  if(s.k==='round')sfx('round');
  persist();pushView();render()}
 function openQ(){const c=curQ();G.sub='open';
@@ -682,7 +709,7 @@ function closeQ(){const c=curQ();if(!c||G.sub!=='open')return;stopTimer();G.sub=
 function next(){if(!G)return;const s=curStep();saveResults();
  if(G.phase==='lobby'){if(G.intro&&G.pos===-1&&!G.introShown){G.introShown=true;G.sub='intro';musicStop();sfx('intro');pushView();render();return}return go(0)}
  if(!s)return go(0);
- if(s.k==='q'){if(G.vote&&G.vote.open)return endVote();if(G.sub==='wager'){openQ();persist();pushView();render();return}if(G.sub==='open')return closeQ();if(G.sub==='reveal'&&G.pace==='round'&&curQ().qi<curQ().r.qs.length-1&&!T2[curQ().q.type]?.noPoints)return go(G.pos+1);if(G.sub==='reveal'&&T2[curQ().q.type]?.noPoints)return go(G.pos+1);if(G.sub==='reveal'){G.sub='scores';sfx('scores');{const r=result(curQ().qid);if(Object.values(r.tp).some(x=>x.bonus))setTimeout(()=>sfx('bonus'),700)}persist();pushView();render();return}}
+ if(s.k==='q'){if(G.vote&&G.vote.open)return endVote();if(G.sub==='wager'){openQ();persist();pushView();render();return}if(G.sub==='open')return closeQ();if(G.sub==='reveal'&&G.pace==='round'&&curQ().qi<curQ().r.qs.length-1&&!T2[curQ().q.type]?.noPoints)return go(G.pos+1);if(G.sub==='reveal'&&T2[curQ().q.type]?.noPoints)return go(G.pos+1);if(G.sub==='reveal'){G.sub='scores';sfx('scores');{const r=result(curQ().qid);if(Object.values(r.tp).some(x=>x.bonus))setTimeout(()=>{sfx('bonus');FX.confetti()},700)}persist();pushView();render();return}}
  if(s.k==='end')return;
  go(G.pos+1)}
 
@@ -710,7 +737,7 @@ function pushView(){if(!G)return;const s=curStep();let all={s:'lobby'},per={};
   else if(G.sub==='reveal'){all={s:'closed',qid:c.qid,judge:['open','typed','sketch','list','relay','task','argue'].includes(c.q.type),label};if(G.pace==='round'&&c.qi<c.r.qs.length-1&&!T2[c.q.type]?.noPoints&&!(G.vote&&G.vote.open)){all={s:'res',qid:c.qid,label};per=resultViews(c.qid)}}
   else{all={s:'res',qid:c.qid,label};per=resultViews(c.qid)}}
  else if(s&&s.k==='hard'){all={s:'mine'};per=mineViews()}
- else if(s&&s.k==='end'){all={s:'end'};per=endViews()}
+ else if(s&&s.k==='end'){all={s:'end',...(G.demo?{}:{qid:G.quiz.id+'#rate',open:true,mode:'once',rate:true})};per=endViews()}
  all.c=curBg();sendNet({t:'view',all,per})}
 function roundNo(ri){let n=0;for(let i=0;i<=ri;i++)if(G.quiz.rounds[i].qs.length)n++;return n}
 function resultViews(qid){const {pp,tp}=result(qid);const rk=ranking();const {pt,tt}=totals();const per={};
@@ -750,10 +777,10 @@ function updAud(){const b=$('#abtn'),f=$('#abar');if(!AUD||!b)return;b.textConte
 const SOUND_DEFAULTS=/*SOUNDS*/{};
 const SLOTS=[['intro','Game intro (title card)'],['round','New round starts'],['join','Player joins the lobby'],['pop','An answer comes in'],['tick','Last 5 seconds (tick)'],['timeup','Time’s up'],['reveal','Answers revealed'],['scores','Scoreboard appears'],['bonus','Full-team bonus / team agrees'],['vote','Class vote starts'],['win','Winner / podium'],['lobby','Lobby music (loops)'],['music','Thinking music — classic & double rounds (loops)'],['music2','Thinking music — calm: think rounds, sketches, team tasks (loops)'],['endmusic','Podium music after the fanfare (loops)']];
 const MUSIC_SLOTS=['lobby','music','music2','endmusic'];
-let AC,MASTER,BUF={},CUSTOM={},MUSIC=null;
+let AC,MASTER,BUF={},CUSTOM={},MUSIC=null,PL={};
 function ac(){if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();MASTER=AC.createGain();MASTER.gain.value=CFG.vol??.8;MASTER.connect(AC.destination)}if(AC.state==='suspended')AC.resume();return AC}
-async function loadCustomSounds(){for(const [k] of SLOTS){try{const v=await IDB.get('snd:'+k);if(v)CUSTOM[k]=v;else delete CUSTOM[k]}catch(e){}}BUF={}}
-async function getBuf(k){if(BUF[k]!==undefined)return BUF[k];const src=CUSTOM[k]||SOUND_DEFAULTS[k];if(!src){BUF[k]=null;return null}
+async function loadCustomSounds(){for(const [k] of SLOTS){try{const v=await IDB.get('snd:'+k);if(v)CUSTOM[k]=v;else delete CUSTOM[k]}catch(e){}}for(const k of MUSIC_SLOTS){try{PL[k]=(await IDB.get('pl:'+k))||[]}catch(e){PL[k]=[]}}BUF={}}
+async function getBuf(k){if(BUF[k]!==undefined)return BUF[k];const [slot,ix]=String(k).split('#');const src=ix!=null?(PL[slot]||[])[+ix]?.data:CUSTOM[k]||SOUND_DEFAULTS[k];if(!src){BUF[k]=null;return null}
  try{BUF[k]=await ac().decodeAudioData(dataToBuf(src))}catch(e){BUF[k]=null}return BUF[k]}
 // decode data: URIs directly — fetch(data:) is blocked inside Claude's page viewer
 function dataToBuf(src){const i=src.indexOf(',');const b64=src.slice(i+1);const bin=atob(b64);const u=new Uint8Array(bin.length);for(let j=0;j<bin.length;j++)u[j]=bin.charCodeAt(j);return u.buffer}
@@ -772,14 +799,24 @@ function sfx(k){if(!G?.sound)return;
  playBuf(k).then(r=>{if(!r&&SYNTH[k])SYNTH[k]()})}
 const mvol=()=>CFG.mvol??.5;
 let MUSICK=null;
-async function musicPlay(k){if(MUSICK===k&&MUSIC)return;musicStop();if(!G?.sound||G.music===false)return;MUSICK=k;const r=await playBuf(k,{vol:0,loop:true});if(!r||MUSICK!==k){if(r)try{r.s.stop()}catch(e){}return}if(MUSIC)try{MUSIC.s.stop()}catch(e){}MUSIC=r;const t=ac().currentTime;r.g.gain.setValueAtTime(0,t);r.g.gain.linearRampToValueAtTime(mvol(),t+1.2)}
+/* playlists: the slot's main track plus the extra tracks from Settings, in rotation */
+function trackFor(k){const n=1+((PL[k]||[]).length);if(n===1||!G)return k;G.mrot=G.mrot||{};const i=G.mrot[k]=((G.mrot[k]??-1)+1)%n;return i===0?k:k+'#'+(i-1)}
+async function musicPlay(k){if(MUSICK===k&&MUSIC)return;musicStop();if(!G?.sound||G.music===false)return;MUSICK=k;const r=await playBuf(trackFor(k),{vol:0,loop:true});if(!r||MUSICK!==k){if(r)try{r.s.stop()}catch(e){}return}if(MUSIC)try{MUSIC.s.stop()}catch(e){}MUSIC=r;const t=ac().currentTime;r.g.gain.setValueAtTime(0,t);r.g.gain.linearRampToValueAtTime(mvol(),t+1.2)}
 function calmQ(c){return c&&(['think','consensus'].includes(c.r.style)||['sketch','list','relay','task','open'].includes(c.q.type))}
 function musicStart(){const c=curQ();let k=calmQ(c)?'music2':'music';if(!CUSTOM[k]&&!SOUND_DEFAULTS[k])k=k==='music'?'music2':'music';return musicPlay(k)}
 function musicStop(){MUSICK=null;if(!MUSIC)return;const m=MUSIC;MUSIC=null;try{const t=ac().currentTime;m.g.gain.cancelScheduledValues(t);m.g.gain.setValueAtTime(m.g.gain.value,t);m.g.gain.linearRampToValueAtTime(0,t+.6);m.s.stop(t+.65)}catch(e){}}
 
 /* =================== STAGE =================== */
 let prevBg=BRAND,animKey=null;
-const deco=`<div class="deco" aria-hidden="true"><i></i><i></i><i></i></div>`;
+const deco=`<div class="deco" data-key="deco" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><em class="fill"></em></div>`;
+/* living background: ripples for incoming answers, a glow that rises with the answer count, confetti for a full-team bonus.
+   The deco layer is keyed, so in-place updates leave it (and its animations) alone. "Calm" switches it all off. */
+const FX={calm:()=>!G||G.calm||matchMedia('(prefers-reduced-motion: reduce)').matches,
+ ripple(){if(this.calm())return;const d=$('.stage .deco');if(!d)return;const r=document.createElement('b');r.className='rip';r.style.left=(10+Math.random()*80)+'%';r.style.top=(15+Math.random()*70)+'%';d.appendChild(r);setTimeout(()=>r.remove(),1600)},
+ fill(p){const d=$('.stage .deco');if(d)d.style.setProperty('--fill',(this.calm()?0:Math.max(0,Math.min(1,p))*38)+'%')},
+ confetti(n=70){if(this.calm())return;const st=$('.stage');if(!st)return;const box=document.createElement('div');box.className='confetti';box.setAttribute('aria-hidden','true');const C=['#FFD84D','#fff','#16B67F','#F25F5C','#7FD3FF','#F5A524'];
+  for(let i=0;i<n;i++){const p=document.createElement('i');p.style.left=(Math.random()*100)+'%';p.style.background=C[i%C.length];p.style.setProperty('--x',(Math.random()*30-15)+'vw');p.style.setProperty('--r',(Math.random()*720-360)+'deg');p.style.animationDelay=(Math.random()*.35)+'s';p.style.animationDuration=(1.4+Math.random()*.9)+'s';box.appendChild(p)}
+  document.body.appendChild(box);setTimeout(()=>box.remove(),2800)}};
 function curBg(){if(!G)return BRAND;const s=curStep();if(G.phase==='lobby'||!s||s.k==='end'||s.k==='hard')return BRAND;return rColor(G.quiz.rounds[s.ri],s.ri)}
 function topBar(left=''){return`<div class="top"><div class="ttl">${left||esc(G.quiz.title)}</div>${G.demo?`<span class="chip w">Demo</span><button class="ib" data-act="phonetoggle" title="Phone preview">${ico('phone')}</button>`:`<span id="net" class="chip net${netOK?'':' bad'}">${netOK?'online':'reconnecting…'}</span><span class="chip">PIN ${G.pin}</span>`}
  <button class="chip tvbtn" data-act="tview" title="Opens a second window for your laptop: the projector screen plus the answers">Teacher view</button><button class="ib" data-act="full" title="Full screen (F)">${ico('full')}</button><button class="ib" data-act="tolib" title="Library">${ico('home')}</button></div>`}
@@ -888,7 +925,7 @@ function ensurePhone(){let el=document.getElementById('phonepanel');const want=v
  if(!want){if(el)el.remove();return}
  if(!el){el=document.createElement('div');el.id='phonepanel';el.innerHTML=`<div class="pph"><span>Phone preview</span><button data-act="phonetoggle" title="Hide">–</button></div><div class="ppf"><iframe title="Phone preview"></iframe></div>`;document.body.appendChild(el);
   const fr=el.querySelector('iframe');if(/^https?:$/.test(location.protocol))fr.src='phone.html?demo=1';else fr.srcdoc=PHONE_HTML.replace('<'+'head>','<'+'head><script>window.QL_DEMO_MODE=1;window.QL_DEMO_PIN="000000"</'+'script>')}}
-function afterStage(){syncTimer();updAud();ensurePhone();autoSync();
+function afterStage(){syncTimer();updAud();ensurePhone();autoSync();document.body.classList.toggle('calm',FX.calm());{const c=curQ();FX.fill(c&&G.sub==='open'?Object.keys(G.ans[c.qid]||{}).length/Math.max(1,expected()):0)}
  const sb=$('#sb');if(sb&&animKey!==sb.dataset.key){animKey=sb.dataset.key;const rows=[...sb.children];const h=rows[0]?rows[0].offsetHeight+12:0;
   rows.forEach(r=>{const d=+r.dataset.from||0;r.style.transition='none';r.style.transform=`translateY(${d*h}px)`;const f=r.querySelector('.fill');f.style.transition='none';f.style.width=r.dataset.w0+'%';const sc=r.querySelector('.sc');sc.textContent=r.dataset.s0});
   sb.offsetHeight;
@@ -898,6 +935,7 @@ function countUp(el,a,b){if(a===b){el.textContent=b;return}const t0=performance.
 function softRender(pid){if(view!=='game')return;
  if(G.sub==='open'&&curQ()&&(isConsensus(curQ().q,curQ().r)||curQ().q.type==='list')){clearTimeout(softRender.t);softRender.t=setTimeout(render,200);return}
  if(G.sub==='open'){const el=$('#acount');if(el){const c=curQ();el.innerHTML=`${Object.keys(G.ans[c.qid]||{}).length}<small>/ ${expected()} ${tx('answered')}</small>`;el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump');
+   FX.ripple();FX.fill(Object.keys(G.ans[c.qid]||{}).length/Math.max(1,expected()));
    const pb=$('#aprog i');if(pb)pb.style.width=Math.min(100,Math.round(100*Object.keys(G.ans[c.qid]||{}).length/Math.max(1,expected())))+'%';return}}
  if(G.phase==='lobby'&&!modal)render()}
 
@@ -908,7 +946,7 @@ function settingsHTML(){return`<div class="mbg"><div class="mod" style="width:mi
  <label class="row" style="margin:6px 0 4px"><span class="lbl" style="margin:0;width:110px">Volume</span><input type="range" min="0" max="1" step=".05" id="vol" value="${CFG.vol??.8}" style="flex:1;min-height:0;padding:0;border:0;box-shadow:none;accent-color:var(--brand)"></label>
  <label class="row" style="margin:0 0 10px"><span class="lbl" style="margin:0;width:110px">Music volume</span><input type="range" min="0" max="1" step=".05" id="mvol" value="${CFG.mvol??.5}" style="flex:1;min-height:0;padding:0;border:0;box-shadow:none;accent-color:var(--brand)"></label>
  <div style="display:grid;gap:6px">${SLOTS.map(([k,l])=>`<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:6px"><span style="flex:1;min-width:180px">${l}<br><span class="small">${CUSTOM[k]?'Your clip':SOUND_DEFAULTS[k]?'Default':'Built-in tune'}</span></span>
-  <button class="ghost" data-act="sndtest" data-k="${k}" style="min-height:34px">▶</button><span class="fbtn"><button tabindex="-1" style="min-height:34px">Choose…</button><input type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a" data-snd="${k}"></span>${CUSTOM[k]?`<button class="ghost" data-act="sndreset" data-k="${k}" style="min-height:34px">Reset</button>`:''}</div>`).join('')}</div></div></div>`}
+  <button class="ghost" data-act="sndtest" data-k="${k}" style="min-height:34px">▶</button><span class="fbtn"><button tabindex="-1" style="min-height:34px">Choose…</button><input type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a" data-snd="${k}"></span>${CUSTOM[k]?`<button class="ghost" data-act="sndreset" data-k="${k}" style="min-height:34px">Reset</button>`:''}</div>${MUSIC_SLOTS.includes(k)?`<div class="pltracks">${(PL[k]||[]).map((t,i)=>`<span class="pltrack"><button class="ghost" data-act="pltest" data-k="${k}" data-i="${i}" title="Play">▶</button><span translate="no">${esc(t.name)}</span><button class="ghost" data-act="pldel" data-k="${k}" data-i="${i}" title="Remove">✕</button></span>`).join('')}<span class="fbtn"><button tabindex="-1" class="ghost" style="min-height:30px">+ Add tracks…</button><input type="file" multiple accept="audio/*,.mp3,.wav,.ogg,.m4a" data-pl="${k}"></span>${(PL[k]||[]).length?`<span class="small">${1+(PL[k]||[]).length} tracks take turns, one per question</span>`:''}</div>`:''}`).join('')}</div></div></div>`}
 function impModal(){modal=`<div class="mbg"><div class="mod"><h3>Import</h3><label><span class="lbl">Paste JSON — a Quiz Live quiz, or Quiz Board sets</span><textarea id="impt"></textarea></label>
  <p><label class="small">…or choose quiz files (.json / Quiz Board .html) — several at once work, or just drag them into the window <input type="file" multiple accept=".json,.jsonc,.html,.htm,.txt,application/json,text/html" id="impf" style="min-height:0;border:0;padding:4px 0;background:none"></label></p><p id="imperr" style="color:#c0261b"></p>
  <p class="small" style="margin:0 0 10px">Make a quiz with AI: <button class="ghost" data-act="eguide" style="min-height:30px;padding:2px 10px">Copy AI instructions</button> — paste them into Copilot, ChatGPT etc., add your topic, and paste the answer above.</p><div class="row"><button class="pri" data-act="impdo">Import</button><button data-act="mclose">Cancel</button></div></div></div>`;render()}
@@ -972,6 +1010,11 @@ const A={
  newquiz(){openEditor(normQuiz({title:UI==='de'?'Neues Quiz':'New quiz',lang:UI,folder:LV.q?'':LV.f,rounds:[{name:'',style:'classic',timer:20,qs:[newQ('choice',UI)]}]}))},
  setui(d){setUI(d.l)},
  tview(){TV.open()},
+ eundo(){edUndo(true)},eredo(){edUndo(false)},
+ async pldel(d){const L=(await IDB.get('pl:'+d.k))||[];L.splice(+d.i,1);await IDB.set('pl:'+d.k,L);await loadCustomSounds();modal=settingsHTML();render()},
+ async pltest(d){const was=G;if(!G)G={sound:true};if(MUSIC){musicStop()}else{const r=await playBuf(d.k+'#'+d.i,{vol:mvol()});if(r){MUSIC=r;setTimeout(()=>{if(MUSIC===r)musicStop()},6000)}}if(!was)G=null},
+ async rate(d){const z=quizzes[+d.i];const v=+d.v;if(z.rating===v)delete z.rating;else z.rating=v;try{await LIB.save(z,true)}catch(e){}refreshCards()},
+ qstats(d){statsModal(+d.i)},
  fixq(d){const z=quizzes[+d.i];const L=quizIssues(z);openEditor(z);if(L[0]){ed.tab=L[0].ri;ed.qi=L[0].qi;render();eoScroll()}},
  autohold(){AUTO.held=!AUTO.held;if(!AUTO.held)AUTO.until=Date.now()+AUTO.dur;autoSync();TV.post()},
  lfold(d){LV.f=d.f||'';LV.q='';lsSet('ql-libf',LV.f);render()},
@@ -1138,6 +1181,8 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;
  if(view==='setup'&&d.su){SU[d.su]=el.type==='checkbox'?el.checked:el.type==='number'?Math.max(0,Math.min(30,+el.value||0)):el.value;render();return}
  if(el.id==='impf'&&el.files.length){importFiles([...el.files]);return}
  if(el.id==='vol'){CFG.vol=+el.value;lsSet('ql-cfg',CFG);if(MASTER)MASTER.gain.value=CFG.vol;return}
+ if(d.pl&&el.files.length){const k=d.pl;const files=[...el.files].filter(f=>f.size<=12e6);if(files.length<el.files.length)toast('Some files were larger than 12 MB and were skipped');
+  Promise.all(files.map(f=>new Promise(res=>{const r=new FileReader();r.onload=()=>res({name:f.name.replace(/\.[a-z0-9]+$/i,''),data:String(r.result).replace(/^data:[^;]*;/,'data:'+(f.type||'audio/mpeg')+';')});r.readAsDataURL(f)}))).then(async L=>{const cur=(await IDB.get('pl:'+k))||[];await IDB.set('pl:'+k,cur.concat(L).slice(0,20));await loadCustomSounds();modal=settingsHTML();render()});return}
  if(d.snd&&el.files[0]){const f=el.files[0],lim=MUSIC_SLOTS.includes(d.snd)?12e6:4e6;if(f.size>lim){toast('That file is too large ('+(f.size/1e6).toFixed(1)+' MB) — use a shorter clip');return}const r=new FileReader();r.onload=async()=>{const url=String(r.result).replace(/^data:[^;]*;/,'data:'+(f.type||'audio/mpeg')+';');await IDB.set('snd:'+d.snd,url);await loadCustomSounds();modal=settingsHTML();render();sfx(d.snd)};r.readAsDataURL(f);return}
  if(view!=='edit')return;
  if(d.coverlink){const u=el.value.trim();if(okImg(u)){ed.d.cover=u;ed.dirty=true;render()}else if(u)toast('That is not a picture link (it must start with https://)');return}
@@ -1163,6 +1208,7 @@ document.addEventListener('keydown',e=>{if(modal){if(e.key==='Escape')A.mclose()
  if(view==='lib'&&e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();$('#libsearch')?.focus();return}
  if(view==='lib'&&e.key==='Escape'&&e.target.id==='libsearch'&&LV.q){LV.q='';e.target.value='';refreshCards();return}
  if(view==='lib'&&(e.key==='Enter'||e.key===' ')&&e.target.matches?.('[role=button][data-act]')){e.preventDefault();e.target.click();return}
+ if(view==='edit'&&ed&&(e.ctrlKey||e.metaKey)&&!/INPUT|TEXTAREA/.test(e.target.tagName)){const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();edUndo(true);return}if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();edUndo(false);return}}
  if(view==='edit'&&ed&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(ed.qi<0&&e.key==='ArrowDown'&&ed.d.rounds[ed.tab].qs.length){ed.qi=0;ed.meta=false;render();eoScroll();return}A.enav({d:e.key==='ArrowDown'?1:-1});return}
   if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[role=button][data-act]')){e.preventDefault();e.target.click();return}}
  if(view!=='game'||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
