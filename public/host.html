@@ -600,6 +600,12 @@ body.tvmode{overflow:hidden}
 body.picdrop .ec{outline:3px dashed #5B4BDB;outline-offset:6px;border-radius:20px}
 .picbtn{white-space:nowrap}
 
+/* unfinished quiz badge in the library */
+.qcard{position:relative}
+.qwarn{position:absolute;top:10px;right:10px;z-index:2;min-height:0;height:32px;padding:0 12px;border-radius:999px;background:#E8682E;color:#fff;font-weight:900;font-size:16px;box-shadow:0 2px 8px #0003;display:flex;align-items:center;gap:4px}
+.qwarn span{font-size:13px}
+.qwarn:hover{background:#C24E14}
+
 </style>
 </head>
 <body>
@@ -1060,7 +1066,7 @@ const DE={
 '…or paste a picture link (https://…)':'… oder Bildlink einfügen (https://…)','🖼 Picture (missing)':'🖼 Bild (fehlt)','That is not a picture link (it must start with https://)':'Das ist kein Bildlink (er muss mit https:// beginnen)','This picture link could not be loaded — check it in a new tab':'Dieser Bildlink lädt nicht – prüfe ihn in einem neuen Tab',
 'Picture missing — add it here or drop several pictures onto the editor at once.':'Bild fehlt – hier hinzufügen oder mehrere Bilder auf einmal in den Editor ziehen.','No question without a picture here — select a question first':'Hier gibt es keine Frage ohne Bild – wähle zuerst eine Frage aus',
 'Import Quizlet set…':'Quizlet-Set importieren …','Vocab race + match questions':'Vokabel-Rennen + Zuordnungsfragen','Import a Quizlet set':'Ein Quizlet-Set importieren',
-'◂ Previous':'◂ Zurück','Question type':'Fragetyp','Question':'Frage','Points':'Punkte','More options':'Weitere Optionen','Copy to…':'Kopieren nach …','Copy this question into another quiz or round':'Diese Frage in ein anderes Quiz oder eine andere Runde kopieren',
+'◂ Previous':'◂ Zurück','Question type':'Fragetyp','Question':'Frage','Points':'Punkte','More options':'Weitere Optionen','Play anyway':'Trotzdem spielen','Choose the song (search under the question).':'Wähle den Song (Suche unter der Frage).','Add the picture (it is uncovered gradually).':'Füge das Bild hinzu (es wird nach und nach aufgedeckt).','An option is empty.':'Eine Antwort ist leer.','Add at least one accepted answer.':'Mindestens eine akzeptierte Antwort eintragen.','Add a picture — students tap on it.':'Füge ein Bild hinzu – die Schüler*innen tippen darauf.','Add at least two complete pairs.':'Mindestens zwei vollständige Paare eintragen.','Add at least two items.':'Mindestens zwei Elemente eintragen.','Mark the mistake(s) with *asterisks*.':'Markiere den Fehler / die Fehler mit *Sternchen*.','Copy to…':'Kopieren nach …','Copy this question into another quiz or round':'Diese Frage in ein anderes Quiz oder eine andere Runde kopieren',
 'Teacher note (shown with the answer, optional)':'Notiz für dich (erscheint mit der Antwort, optional)','Note:':'Notiz:','🖼 Picture':'🖼 Bild','♪ Audio clip':'♪ Audioclip','🎵 Add a song (search)':'🎵 Song hinzufügen (Suche)','Remove picture':'Bild entfernen','Remove audio':'Audio entfernen',
 'Answers — click':'Antworten – klicke','to mark the correct one':'an, um die richtige zu markieren','Mark as the correct answer':'Als richtige Antwort markieren','This answer is correct':'Diese Antwort ist richtig','Several answers can be correct':'Mehrere Antworten können richtig sein',
 '+ Option':'+ Antwort','Remove option':'Antwort entfernen','Option A':'Antwort A','Option B':'Antwort B','Option C':'Antwort C','Option D':'Antwort D','Option E':'Antwort E','Option F':'Antwort F','Caption (optional)':'Beschriftung (optional)','Picture as answer':'Bild als Antwort','True ✓':'Richtig ✓','True':'Richtig','False':'Falsch',
@@ -1136,6 +1142,7 @@ const DE_RX=[
  [/^Reset “(.*)” to “(.*)”\?$/,'„$1“ auf „$2“ zurücksetzen?'],
  [/^Audio file is large \((.*) MB\) — a short clip works best$/,'Audiodatei ist groß ($1 MB) – ein kurzer Clip ist besser'],[/^That file is too large \((.*) MB\) — use a shorter clip$/,'Die Datei ist zu groß ($1 MB) – nimm einen kürzeren Clip'],
  [/^PIN (\S+) · /,'PIN $1 · '],
+ [/^(\d+) questions? (?:are|is) not finished:/,(m,n)=>n+(n==='1'?' Frage ist':' Fragen sind')+' noch nicht fertig:'],
  [/^🖼 Add (\d+) missing pictures?…$/,'🖼 $1 fehlende(s) Bild(er) hinzufügen …'],[/^(\d+) pictures? added( · (\d+) left over)?$/,(m,n,x,k)=>n+' Bild(er) eingefügt'+(k?' · '+k+' übrig':'')],
  [/^(\d+) found in all folders$/,'$1 gefunden in allen Ordnern'],[/^found in all folders$/,'gefunden in allen Ordnern'],[/^New folder in (.*)$/,'Neuer Ordner in $1'],[/^Moved to (.*)$/,'Verschoben nach $1'],[/^Move “$/,'„'],[/^”$/,'“ verschieben'],
  [/^Nothing found for “$/,'Nichts gefunden für „'],[/^Delete the empty folder “(.*)”\?$/,'Leeren Ordner „$1“ löschen?'],
@@ -1393,7 +1400,7 @@ function folderSide(){const F=LIB.folders;
  ${F.length?'':`<p class="small fhint">Folders keep quizzes apart — e.g. Englisch › 9e, Kunst › Q1.</p>`}
  <p class="small fhint">Drag a quiz onto a folder to move it.</p></aside>`}
 function cardHTML(q,i){const n=q.rounds.reduce((a,r)=>a+r.qs.length,0);const showF=q.folder&&(LV.q||q.folder!==LV.f);
- return`<section class="card qcard" draggable="true" data-qdrag="${i}">${q.cover?`<div class="qthumb" style="background-image:url('${esc(q.cover)}')"></div>`:''}<div class="band">${q.rounds.map((r,ri)=>`<i style="background:${rColor(r,ri)}"></i>`).join('')}</div><div class="in">${showF?`<span class="fchip" translate="no">📁 ${esc(q.folder.replace(/\//g,' › '))}</span>`:''}<h3 translate="no">${esc(q.title)}</h3><p class="small" style="margin:0"><span translate="no">${esc(q.subtitle||'')}${q.subtitle?' · ':''}</span>${q.rounds.length} round${q.rounds.length>1?'s':''} · ${n} question${n===1?'':'s'} · ${q.lang.toUpperCase()}</p>
+ return`<section class="card qcard" draggable="true" data-qdrag="${i}">${q.cover?`<div class="qthumb" style="background-image:url('${esc(q.cover)}')"></div>`:''}<div class="band">${q.rounds.map((r,ri)=>`<i style="background:${rColor(r,ri)}"></i>`).join('')}</div>${(()=>{const L=quizIssues(q);return L.length?`<button class="qwarn" data-act="fixq" data-i="${i}" title="${esc(issueText(q,L))}">! <span>${L.length}</span></button>`:''})()}<div class="in">${showF?`<span class="fchip" translate="no">📁 ${esc(q.folder.replace(/\//g,' › '))}</span>`:''}<h3 translate="no">${esc(q.title)}</h3><p class="small" style="margin:0"><span translate="no">${esc(q.subtitle||'')}${q.subtitle?' · ':''}</span>${q.rounds.length} round${q.rounds.length>1?'s':''} · ${n} question${n===1?'':'s'} · ${q.lang.toUpperCase()}</p>
   <div class="row">${CFG.server?`<button class="pri" data-act="play" data-i="${i}" ${n?'':'disabled'}>▶ Play</button><button data-act="demo" data-i="${i}" ${n?'':'disabled'} title="Try it with simulated students — no server needed">Demo</button>`:`<button class="pri" data-act="demo" data-i="${i}" ${n?'':'disabled'} title="Simulated students — no server needed">▶ Demo</button><button data-act="play" data-i="${i}" ${n?'':'disabled'} title="Needs your game server (Settings)">Play live</button>`}<button data-act="edit" data-i="${i}">Edit</button><button class="ghost" data-act="dupe" data-i="${i}">Duplicate</button><button class="ghost" data-act="lmove" data-i="${i}">Move…</button><button class="ghost" data-act="export" data-i="${i}">Export</button><button class="ghost" data-act="del" data-i="${i}">Delete</button></div></div></section>`}
 function cardsHTML(){if(!quizzes.length)return`<div class="card empty">No quizzes yet. Create one, import a Quiz Live / Quiz Board file — or <button class="pri" data-act="addsample" style="margin-left:6px">Add the sample quiz</button></div>`;
  const L=libList();if(!L.length)return LV.q?`<div class="card empty">Nothing found for “<span translate="no">${esc(LV.q)}</span>”.</div>`:`<div class="card empty">No quizzes in this folder yet. <button class="pri" data-act="newquiz" style="margin-left:6px">+ New quiz here</button></div>`;
@@ -1495,6 +1502,8 @@ function qEd(q,qi,r){const p=`rounds.${ed.tab}.qs.${qi}`;const warn=qWarn(q);
  ${q.audio||q.image?`<p class="small" style="margin:6px 0 0">${q.type==='hotspot'?'The picture is shown on the big screen and, smaller, on phones.':'Pictures and audio play only on the big screen.'}</p>`:''}</div>${body}</div>${extra}
  <div class="qf"><label><span class="lbl">Timer (s)</span><input type="number" min="0" data-f="${p}.time" value="${q.time||''}" placeholder="${r.timer}"></label><label><span class="lbl">Points</span><input type="number" min="0" step="100" data-f="${p}.points" value="${q.points||''}" placeholder="1000"></label><label style="flex:4"><span class="lbl">Teacher note (shown with the answer, optional)</span><input data-f="${p}.note" value="${esc(q.note||'')}"></label></div>
  ${warn?`<p class="warnl">⚠ ${warn}</p>`:''}</div>`}
+function quizIssues(z){const out=[];z.rounds.forEach((r,ri)=>r.qs.forEach((q,qi)=>{const w=qWarn(q);if(w&&!/^Long options/.test(w))out.push({ri,qi,w})}));return out}
+const issueText=(z,L)=>L.slice(0,4).map(x=>`${UI==='de'?'Runde':'Round'} ${x.ri+1} · ${UI==='de'?'Frage':'Question'} ${x.qi+1}: ${trS(x.w,UI)}`).join('\n')+(L.length>4?`\n+ ${L.length-4} …`:'');
 function qWarn(q){if(!q.q.trim()&&!q.image&&!q.audio&&!q.song&&!String(q.text||'').trim())return'The question is empty.';if(q.song&&!q.song.preview)return'Choose the song (search under the question).';if(q.revealImg&&!q.image)return'Add the picture (it is uncovered gradually).';if(q.needImg&&!q.image)return'Picture missing — add it here or drop several pictures onto the editor at once.';
  if(T2[q.type]&&T2[q.type].warn){const w=T2[q.type].warn(q);if(w)return w}
  if(q.type==='choice'){if(q.options.some(o=>!o.x.trim()&&!o.img))return'An option is empty.';if(q.options.some(o=>o.x.length>90))return'Long options are hard to read on phones — keep them short.'}
@@ -2350,13 +2359,14 @@ document.addEventListener('dragover',e=>{if(view==='lib'&&[...(e.dataTransfer?.t
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dropping')});
 document.addEventListener('drop',e=>{document.body.classList.remove('dropping');if(view!=='lib'||!e.dataTransfer?.files?.length)return;e.preventDefault();importFiles([...e.dataTransfer.files].filter(f=>/\.(json|jsonc|html?|txt)$/i.test(f.name)))});
 async function doImport(txt){try{const qs=parseImport(txt);for(const q of qs){if(LV.f&&!q.folder&&!LV.q)q.folder=LV.f;await LIB.save(q)}modal=null;await loadLib();toast('Imported '+qs.length)}catch(e){const p=$('#imperr');if(p)p.textContent='Could not read that — check the format.'}}
-function ask(msg,fn,yes='Yes'){modal=`<div class="mbg"><div class="mod" role="alertdialog"><h3>${esc(msg)}</h3><div class="row"><button class="pri" data-act="myes">${esc(yes)}</button><button data-act="mclose">Cancel</button></div></div></div>`;ask.fn=fn;render()}
+function ask(msg,fn,yes='Yes'){const [h,...rest]=String(msg).split('\n');modal=`<div class="mbg"><div class="mod" role="alertdialog"><h3>${esc(h)}</h3>${rest.length?`<p class="small" style="white-space:pre-line;font-size:14px">${esc(rest.join('\n'))}</p>`:''}<div class="row"><button class="pri" data-act="myes">${esc(yes)}</button><button data-act="mclose">Cancel</button></div></div></div>`;ask.fn=fn;render()}
 
 /* =================== ACTIONS =================== */
 const A={
  newquiz(){openEditor(normQuiz({title:UI==='de'?'Neues Quiz':'New quiz',lang:UI,folder:LV.q?'':LV.f,rounds:[{name:'',style:'classic',timer:20,qs:[newQ('choice',UI)]}]}))},
  setui(d){setUI(d.l)},
  tview(){TV.open()},
+ fixq(d){const z=quizzes[+d.i];const L=quizIssues(z);openEditor(z);if(L[0]){ed.tab=L[0].ri;ed.qi=L[0].qi;render();eoScroll()}},
  autohold(){AUTO.held=!AUTO.held;if(!AUTO.held)AUTO.until=Date.now()+AUTO.dur;autoSync();TV.post()},
  lfold(d){LV.f=d.f||'';LV.q='';lsSet('ql-libf',LV.f);render()},
  lnewf(){const base=LV.q?'':LV.f;folderModal(base?`New folder in ${base.replace(/\//g,' › ')}`:'New folder','',async n=>{const p=cleanFolder(base?base+'/'+n:n);if(!p)return;await LIB.mkFolder(p);LV.f=p;LV.q='';lsSet('ql-libf',p);await loadLib()})},
@@ -2375,7 +2385,7 @@ const A={
  async pickdir(){try{await LIB.pick();await loadLib();const old=[];for(const k of await IDB.keys())if(String(k).startsWith('q:'))old.push(k);if(old.length)ask(`Copy the ${old.length} quiz${old.length>1?'zes':''} from browser storage into this folder?`,async()=>{for(const k of old){const q=await IDB.get(k);delete q._file;await LIB.save(q)}await loadLib()},'Copy them')}catch(e){}},
  async regrant(){await LIB.regrant();await loadLib()},
  async forgetdir(){await LIB.forget();await loadLib()},
- play(d){openSetup(quizzes[+d.i])},
+ play(d){const z=quizzes[+d.i];const L=quizIssues(z);if(!L.length)return openSetup(z);ask(`${L.length} question${L.length>1?'s are':' is'} not finished:\n${issueText(z,L)}`,()=>openSetup(z),'Play anyway')},
  demo(d){openSetup(quizzes[+d.i],true)},
  todemo(){modal=null;SU.demo=true;render()},
  async addsample(){const q=normQuiz({...SAMPLE,id:uid(),folder:LV.f});await LIB.save(q);await loadLib()},
