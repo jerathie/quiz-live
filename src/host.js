@@ -161,6 +161,21 @@ function download(name,text,type){const a=document.createElement('a');a.href=URL
 async function copyText(txt){try{await navigator.clipboard.writeText(txt);toast('Copied')}catch(e){modal=`<div class="mbg"><div class="mod"><h3>Copy</h3><textarea readonly id="cpy">${esc(txt)}</textarea><div class="row" style="margin-top:10px"><button data-act="mclose">Close</button></div></div></div>`;render();$('#cpy')?.select()}}
 function shrinkImage(file,max,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(im,0,0,cv.width,cv.height);cb(cv.toDataURL('image/jpeg',.82))};im.src=r.result};r.readAsDataURL(file)}
 
+/* patch the DOM in place: unchanged elements stay, so images, the QR code and CSS animations don't restart */
+function morph(root,html){const t=document.createElement('div');t.innerHTML=html;mChildren(root,t)}
+function mSame(a,b){return a.nodeType===b.nodeType&&(a.nodeType!==1||(a.tagName===b.tagName&&(a.id||'')===(b.id||'')&&(a.getAttribute('data-key')||'')===(b.getAttribute('data-key')||'')))}
+function mChildren(a,b){const A=[...a.childNodes],B=[...b.childNodes];
+ for(let i=0;i<B.length;i++){const x=A[i],y=B[i];
+  if(!x){a.appendChild(y);continue}
+  if(!mSame(x,y)){a.replaceChild(y,x);continue}
+  if(x.nodeType!==1){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;continue}
+  if(x.hasAttribute('data-key'))continue; // keyed blocks (animated scoreboard) are managed by their own code
+  if(x.tagName==='CANVAS'||x.tagName==='AUDIO'||x.tagName==='VIDEO')continue;
+  for(const at of [...x.attributes])if(!y.hasAttribute(at.name))x.removeAttribute(at.name);
+  for(const at of [...y.attributes])if(x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value);
+  if(x.tagName==='INPUT'||x.tagName==='TEXTAREA'||x.tagName==='SELECT'){if(document.activeElement!==x&&'value' in y&&x.value!==y.value)x.value=y.value;continue}
+  mChildren(x,y)}
+ while(a.childNodes.length>B.length)a.removeChild(a.lastChild)}
 function render(){if(render.busy){clearTimeout(render.q);render.q=setTimeout(render,0);return}render.busy=true;try{render0()}finally{render.busy=false}}
 function render0(){
  if(G&&G.pace==='round'&&G.sub==='reveal'&&view==='game')pushSoon();
@@ -169,13 +184,83 @@ function render0(){
  if(view==='lib')app.innerHTML=libHTML();
  else if(view==='edit')app.innerHTML=edHTML();
  else if(view==='setup')app.innerHTML=setupHTML();
- else if(view==='game')app.innerHTML=stageHTML();
+ else if(view==='game'){const k=G.pos+'|'+G.sub+'|'+(modal?1:0);const h=stageHTML();if(render.gk===k&&app.firstElementChild&&!modal)morph(app,h);else app.innerHTML=h;render.gk=modal?null:k}
  if(modal)app.insertAdjacentHTML('beforeend',modal);
  document.documentElement.lang=view==='game'?SL:'en';if(view!=='game'){document.body.style.background='';ensurePhone()}
- if(view!=='game')window.scrollTo(0,sy);
+ if(view!=='game'){window.scrollTo(0,sy);render.gk=null}
  if(kid){const el=app.querySelector(kid);if(el){el.focus();if(sel)try{el.setSelectionRange(...sel)}catch(e){}}}
  if(view==='game')afterStage();
+ if(TV.ch)TV.post();
 }
+
+/* =================== TEACHER VIEW ===================
+   A second window for the laptop: a live, clickable copy of the projector screen plus an answer key
+   only the teacher sees. The game window stays in charge (it holds the connection); the teacher
+   window only shows snapshots and sends clicks back. Both windows talk over a BroadcastChannel. */
+const TV={ch:null,t:null,
+ init(){if(this.ch||!('BroadcastChannel' in window))return!!this.ch;this.ch=new BroadcastChannel('ql-teacher');
+  this.ch.onmessage=e=>{const m=e.data||{};if(m.t==='hello')this.post(true);
+   if(m.t==='act'&&view==='game'&&typeof A[m.a]==='function'){const fake={dataset:m.d||{},checked:!!m.checked,value:m.value,closest:()=>null,classList:{contains:()=>false}};try{A[m.a](m.d||{},fake,{preventDefault(){},stopPropagation(){}})}catch(x){console.warn(x)}}};
+  setInterval(()=>{if(view==='game')this.post()},1000);return true},
+ open(){if(!this.init()){toast('This browser cannot open a teacher view');return}
+  const w=window.open(location.href.split('#')[0]+'#teacher','ql-teacher','width=1360,height=820');if(!w){toast('Allow pop-ups for this page to open the teacher view');return}
+  setTimeout(()=>this.post(true),600)},
+ post(now){if(!this.ch)return;clearTimeout(this.t);const go=()=>{try{this.ch.postMessage(this.snap())}catch(e){}};if(now)go();else this.t=setTimeout(go,120)},
+ snap(){if(view!=='game'||!G)return{t:'idle'};const c=app.cloneNode(true);c.querySelectorAll('#phonepanel,.phonepanel,script').forEach(x=>x.remove());
+  return{t:'snap',html:c.innerHTML,bg:document.body.style.background,w:innerWidth,h:innerHeight,lang:SL,key:tvKey(),title:G.quiz.title}}};
+function tvKey(){const s=curStep();const T=x=>esc(String(x??''));const de=UI==='de';
+ const all=[];G.quiz.rounds.forEach((r,ri)=>r.qs.forEach((_,qi)=>all.push([ri,qi])));
+ let head='',body='',extra='';
+ if(!s||s.k==='lobby'||G.phase==='lobby')head=`<h3>${de?'Lobby':'Lobby'}</h3><p>${Object.keys(G.players).length} ${de?'Spieler*innen':'players'} · PIN <b>${T(G.pin)}</b></p>`;
+ const c=curQ();
+ if(c){const q=c.q,k=all.findIndex(([a,b])=>a===c.ri&&b===c.qi);
+  head=`<p class="tvk-r">${T(c.r.name||(de?'Runde ':'Round ')+(c.ri+1))} · ${de?'Frage':'Question'} ${c.qi+1}/${c.r.qs.length} <span>(${k+1}/${all.length})</span></p><h3 translate="no">${q.song?'🎵 ':''}${T(q.q)||'<i>'+T(trS(TYPES[q.type],UI))+'</i>'}</h3>${q.image?`<img class="tvk-img" src="${esc(q.image)}" alt="">`:''}`;
+  const ok=x=>`<li class="ok">✓ <span translate="no">${x}</span></li>`,no=x=>`<li><span translate="no">${x}</span></li>`;
+  let a='';
+  if(q.song)a+=`<p class="tvk-song">🎵 <b translate="no">${T(q.song.title||q.song.term)}</b>${q.song.artist?` — <span translate="no">${T(q.song.artist)}</span>`:''}</p>`;
+  if(q.type==='choice')a+=`<ul>${q.options.map((o,i)=>(q.correct.includes(i)?ok:no)(`<b>${LET[i]}</b> ${T(o.x)||(o.img?'🖼':'')}`)).join('')}</ul>`;
+  else if(q.type==='typed')a+=`<ul>${q.answers.map(x=>ok(T(x))).join('')}</ul>`;
+  else if(q.type==='number')a+=`<ul>${ok(`${T(q.answer)} ${T(q.unit)}${q.tol?` (± ${T(q.tol)})`:''}`)}</ul>`;
+  else if(q.type==='order')a+=`<ol>${q.items.filter(Boolean).map(x=>`<li translate="no">${T(x)}</li>`).join('')}</ol>`;
+  else if(q.type==='match')a+=`<ul>${q.pairs.map(p=>no(`${T(p.l)} → <b>${T(p.r)}</b>`)).join('')}</ul>`;
+  else if(q.type==='gap')a+=`<p class="tvk-txt" translate="no">${T(q.text).replace(/\[([^\]]*)\]/g,'<u>$1</u>').replace(/\{([^}]*)\}/g,(m,x)=>'<u>'+x.split('|')[0]+'</u>')}</p>`;
+  else if(q.type==='errors')a+=`<p class="tvk-txt" translate="no">${T(q.text).replace(/\*([^*]*)\*/g,'<mark>$1</mark>')}</p>${q.fix?`<p class="tvk-txt">✓ <span translate="no">${T(q.fix)}</span></p>`:''}`;
+  else if(q.type==='list')a+=q.answers.length?`<p class="tvk-txt" translate="no">${q.answers.map(T).join(' · ')}</p>`:'';
+  else if(q.type==='relay')a+=`<ol>${q.parts.map(p=>`<li><span translate="no">${T(p.q)}</span> → <b translate="no">${p.answers.map(T).join(' / ')}</b></li>`).join('')}</ol>`;
+  else if(q.type==='race')a+=`<p>${(q.cards||'').split('\n').filter(Boolean).length} ${de?'Karten':'cards'}</p>`;
+  else if(q.type==='poll')a+=`<p>${de?'Keine richtige Antwort':'No right answer'}</p>`;
+  else if(q.type==='hotspot')a+=`<p>${de?'Die richtige Stelle wird beim Aufdecken markiert.':'The correct spot is marked when you reveal.'}</p>`;
+  if(q.model)a+=`<p class="tvk-txt">✓ <span translate="no">${T(q.model)}</span></p>`;
+  body=`<div class="tvk-a"><p class="tvk-l">${de?'Lösung':'Answer'}</p>${a||`<p>${de?'Du bewertest selbst.':'You judge this one.'}</p>`}</div>${q.note?`<div class="tvk-n"><p class="tvk-l">${de?'Notiz':'Note'}</p><p translate="no">${T(q.note)}</p></div>`:''}`;
+  if(G.sub==='open'&&!(T2[q.type]&&T2[q.type].noAnswers)&&!isBuzz(c)&&!['race','list','relay','task'].includes(q.type)){const ans=G.ans[c.qid]||{};const miss=Object.entries(G.players).filter(([pid,p])=>p.on&&(G.mode==='solo'||p.team!=null)&&!ans[pid]).map(([pid])=>entName(pid));
+   extra+=`<div class="tvk-w"><p class="tvk-l">${de?'Noch keine Antwort':'Not answered yet'} (${miss.length})</p><p translate="no">${miss.map(T).join(', ')||'—'}</p></div>`}
+  const nx=all[k+1];if(nx){const nq=G.quiz.rounds[nx[0]].qs[nx[1]];extra+=`<div class="tvk-x"><p class="tvk-l">${de?'Danach':'Up next'}</p><p translate="no">${nx[0]!==c.ri?'▸ '+T(G.quiz.rounds[nx[0]].name||(de?'Runde ':'Round ')+(nx[0]+1))+': ':''}${T(qShort(nq))}</p></div>`}}
+ else if(s&&s.k!=='lobby'){const nx=s.ri!=null?G.quiz.rounds[s.ri]:null;head=`<h3>${s.k==='end'?(de?'Siegerehrung':'Podium'):s.k==='round'&&nx?T(nx.name||(de?'Runde ':'Round ')+(s.ri+1)):s.k==='hard'?(de?'Knifflige Fragen':'Trickiest questions'):(de?'Punktestand':'Scores')}</h3>`}
+ return head+body+extra}
+function teacherClient(){view='tv';document.title='Quiz Live — Teacher view';document.body.classList.add('tvmode');document.body.style.background='#15122B';
+ const de=UI==='de';
+ app.innerHTML=`<div class="tvw"><div class="tvmain"><div class="tvbar"><b id="tvtitle">Quiz Live</b><span class="small" id="tvhint">${de?'Warte auf das Spielfenster …':'Waiting for the game window…'}</span><span style="flex:1"></span><span class="small">${de?'← → oder Leertaste steuern das Spiel':'← → or Space control the game'}</span></div>
+  <div class="tvscreen" id="tvscreen"><iframe id="tvf" title="Projector"></iframe></div>
+  <p class="small tvtip">${de?'Tipp: Ziehe das Spielfenster auf den Beamer und drücke dort F für Vollbild. Dieses Fenster bleibt auf deinem Laptop – du kannst hier alles anklicken.':'Tip: drag the game window to the projector and press F there for full screen. Keep this window on your laptop – you can click everything here.'}</p></div>
+  <aside class="tvside"><p class="tvk-l">${de?'Nur für dich':'Only you see this'}</p><div id="tvk"></div></aside></div>`;
+ const f=$('#tvf');const fd=f.contentDocument;fd.open();fd.write(`<!doctype html><html><head>${[...document.querySelectorAll('style')].map(s=>s.outerHTML).join('')}<style>body{margin:0;overflow:hidden}</style></head><body><div id="app"></div></body></html>`);fd.close();
+ const fapp=fd.getElementById('app');let W=1280,H=720,last=0;
+ const fit=()=>{const box=$('#tvscreen').getBoundingClientRect();const k=Math.min(box.width/W,box.height/H);f.style.width=W+'px';f.style.height=H+'px';f.style.transform=`scale(${k})`;f.parentElement.style.setProperty('--h',(H*k)+'px')};
+ addEventListener('resize',fit);
+ if(!('BroadcastChannel' in window)){$('#tvhint').textContent='This browser cannot show the teacher view.';return}
+ const ch=new BroadcastChannel('ql-teacher');ch.postMessage({t:'hello'});setInterval(()=>{if(Date.now()-last>4000){ch.postMessage({t:'hello'});if(Date.now()-last>6000)$('#tvhint').textContent=de?'Kein Spielfenster gefunden – starte dort ein Spiel und klicke „Lehreransicht“.':'No game window found – start a game there and click “Teacher view”.'}},2000);
+ ch.onmessage=e=>{const m=e.data||{};last=Date.now();
+  if(m.t==='idle'){$('#tvhint').textContent=de?'Kein Spiel läuft gerade.':'No game running right now.';return}
+  if(m.t!=='snap')return;$('#tvhint').textContent=de?'verbunden':'connected';$('#tvtitle').textContent=m.title||'Quiz Live';
+  if(m.w&&m.h&&(m.w!==W||m.h!==H)){W=m.w;H=m.h}fit();
+  fd.body.style.background=m.bg||'';fd.documentElement.lang=m.lang||'en';
+  if(fapp.firstElementChild)morph(fapp,m.html);else fapp.innerHTML=m.html;
+  const k=$('#tvk');if(k.dataset.v!==m.key){k.dataset.v=m.key;k.innerHTML=m.key}};
+ const send=(a,d,x)=>ch.postMessage({t:'act',a,d,...(x||{})});
+ fd.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;e.preventDefault();if(b.dataset.act==='full'||b.dataset.act==='tolib'||b.dataset.act==='phonetoggle')return;send(b.dataset.act,{...b.dataset})});
+ fd.addEventListener('change',e=>{const b=e.target.closest('[data-act]');if(b)send(b.dataset.act,{...b.dataset},{checked:b.checked,value:b.value})});
+ const keys=e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();send('next',{})}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();send('back',{})}};
+ addEventListener('keydown',keys);fd.addEventListener('keydown',keys);fit()}
 
 /* =================== LIBRARY =================== */
 async function loadLib(){try{quizzes=await LIB.list()}catch(e){quizzes=[];toast('Could not read the quiz folder')}if(view==='lib')render()}
@@ -184,7 +269,7 @@ function libHTML(){
   :LIB.dir&&LIB.needPerm?`<span>Your quiz folder <b>${esc(LIB.dir.name)}</b> needs permission again.</span><button class="pri" data-act="regrant">Open folder</button><button class="ghost" data-act="forgetdir">Use browser storage</button>`
   :FS?`<span>Quizzes are saved in this browser.</span><button class="ghost" data-act="pickdir" title="Choose your Quiz Live folder (or any folder). A “Quiz Library” folder is created inside it, and every quiz is saved there as a file.">Save quizzes in a folder on this laptop…</button>`:`<span>Quizzes are saved in this browser — use Export to keep copies as files.</span>`;
  const srv=CFG.server?`<span class="small">Game server · ${esc(CFG.server.replace(/^https?:\/\//,''))}</span>`:`<span class="small" style="color:#C2303C;font-weight:600">No game server set yet — open Settings.</span>`;
- return`<main class="wrap"><div class="hero"><div class="logo"><div class="mk"><i></i><i></i><i></i><i></i></div><h1>Quiz <span>Live</span></h1></div><div class="row"><span class="seg" title="Interface language / Sprache der Oberfläche"><button class="${UI==='en'?'on':''}" data-act="setui" data-l="en">EN</button><button class="${UI==='de'?'on':''}" data-act="setui" data-l="de">DE</button></span><button class="ghost" data-act="guide">Quick start</button><button class="ghost" data-act="settings">Settings</button><button class="ghost" data-act="results">Results</button><button class="ghost" data-act="imp">Import</button><button class="pri" data-act="newquiz">+ New quiz</button></div></div>
+ return`<main class="wrap"><div class="hero"><div class="logo"><div class="mk"><i></i><i></i><i></i><i></i></div><h1>Quiz <span>Live</span></h1></div><div class="row">${document.fullscreenElement?`<button class="ghost" data-act="full">⤢ Exit full screen</button>`:''}<span class="seg" title="Interface language / Sprache der Oberfläche"><button class="${UI==='en'?'on':''}" data-act="setui" data-l="en">EN</button><button class="${UI==='de'?'on':''}" data-act="setui" data-l="de">DE</button></span><button class="ghost" data-act="guide">Quick start</button><button class="ghost" data-act="settings">Settings</button><button class="ghost" data-act="results">Results</button><button class="ghost" data-act="imp">Import</button><button class="pri" data-act="newquiz">+ New quiz</button></div></div>
  ${G?`<div class="card resume"><div style="flex:1"><h3>Game in progress · <span translate="no">${esc(G.quiz.title)}</span></h3><p class="small" style="margin:0">PIN ${esc(G.pin)} · ${Object.keys(G.players).length} players</p></div><button data-act="resumegame">Resume ▸</button><button class="ghost" data-act="endgame">End game</button></div>`:''}
  <div class="store">${st}<span style="margin-left:auto"></span>${srv}</div>
  ${libBody()}</main>`}
@@ -332,7 +417,7 @@ function setupHTML(){const s=SU,dn=teamNames(s.quiz.lang);const n=s.quiz.rounds.
   <button class="ghost" data-act="suaddteam" ${s.nteams>=6?'disabled':''}>+ Team</button>
   ${s.mode==='teams'?`<span class="lbl">Who decides the teams?</span><select data-su="assign"><option value="choose"${s.assign==='choose'?' selected':''}>Students choose their team when joining</option><option value="random"${s.assign==='random'?' selected':''}>Random and balanced (you can still move players)</option></select>`:''}</section>`:''}
  <section class="card"><h2>Options</h2>
- ${s.mode!=='solo'?`<label class="chk"><input type="checkbox" data-su="selfname" ${(s.selfname??s.mode==='device')?'checked':''}><span>Teams choose their own name and symbol${s.mode==='teams'?' (any member can change it in the lobby)':''}</span></label>`:''}
+ ${s.mode!=='solo'?`<label class="chk"><input type="checkbox" data-su="selfname" ${(s.selfname??true)?'checked':''}><span>Teams choose their own name and symbol${s.mode==='teams'?' (any member can change it in the lobby)':''}</span></label>`:''}
  ${s.mode==='teams'?`<label class="chk"><input type="checkbox" data-su="bonus" ${s.bonus?'checked':''}><span>Full-team bonus (+20 %) when every member is right</span></label>`:''}
  <label class="chk"><input type="checkbox" data-su="phoneQ" ${s.phoneQ?'checked':''}><span>Show the question on phones too</span></label>
  <span class="lbl">Scoreboard</span><select data-su="pace" style="margin-bottom:6px"><option value="q"${s.pace!=='round'?' selected':''}>After every question</option><option value="round"${s.pace==='round'?' selected':''}>Only at the end of each round (faster)</option></select>
@@ -358,7 +443,7 @@ async function startGame(){const s=SU;
  lsSet('ql-setup',{mixA:s.mixA,selfname:s.selfname,pace:s.pace,bots:s.bots,music:s.music,mode:s.mode,nteams:s.nteams,names:s.names,icons:s.icons,assign:s.assign,bonus:s.bonus,sound:s.sound,auto:s.auto,intro:s.intro});
  let room;if(s.demo)room={pin:'000000',key:'demo'};else try{const r=await fetch(CFG.server.replace(/\/$/,'')+'/api/room',{method:'POST',headers:{'X-Staff-Code':CFG.staff||''}});if(r.status===401){staffModal(true);return}if(!r.ok)throw 0;room=await r.json()}catch(e){noServer();return}
  const dn=teamNames(s.quiz.lang);
- G={started:Date.now(),demo:!!s.demo,bots:s.bots,phone:!!s.demo,quiz:s.quiz,pin:room.pin,key:room.key,server:(CFG.server||location.origin).replace(/\/$/,''),mode:s.mode,assign:s.mode==='teams'?s.assign:'choose',selfname:s.mode!=='solo'&&(s.selfname??s.mode==='device'),bonus:s.mode==='teams'&&s.bonus,sound:s.sound,music:s.music,pace:s.pace,auto:s.auto,phoneQ:s.phoneQ,intro:s.intro,
+ G={started:Date.now(),demo:!!s.demo,bots:s.bots,phone:!!s.demo,quiz:s.quiz,pin:room.pin,key:room.key,server:(CFG.server||location.origin).replace(/\/$/,''),mode:s.mode,assign:s.mode==='teams'?s.assign:'choose',selfname:s.mode!=='solo'&&(s.selfname??true),bonus:s.mode==='teams'&&s.bonus,sound:s.sound,music:s.music,pace:s.pace,auto:s.auto,phoneQ:s.phoneQ,intro:s.intro,
   teams:s.mode==='solo'?[]:Array.from({length:s.nteams},(_,i)=>({id:i,name:(s.names[i]||dn[i]).trim()||dn[i],color:COLORS[i],icon:s.icons[i]||ICON_KEYS[i],adj:0})),
   players:{},phase:'lobby',pos:-1,sub:null,ans:{},acc:{},shuf:{},mem:{},done:{},timer:{total:0,left:0,run:false},padj:{}};
  if(s.mixA)mixAnswers(G.quiz);G.steps=steps();view='game';SL=G.quiz.lang;persist();setTimeout(()=>musicPlay('lobby'),400);if(G.demo){DEMO.start(G.bots)}connect();if(G.demo)DEMO.spawnBots();render()}
@@ -662,7 +747,7 @@ let prevBg=BRAND,animKey=null;
 const deco=`<div class="deco" aria-hidden="true"><i></i><i></i><i></i></div>`;
 function curBg(){if(!G)return BRAND;const s=curStep();if(G.phase==='lobby'||!s||s.k==='end'||s.k==='hard')return BRAND;return rColor(G.quiz.rounds[s.ri],s.ri)}
 function topBar(left=''){return`<div class="top"><div class="ttl">${left||esc(G.quiz.title)}</div>${G.demo?`<span class="chip w">Demo</span><button class="ib" data-act="phonetoggle" title="Phone preview">${ico('phone')}</button>`:`<span id="net" class="chip net${netOK?'':' bad'}">${netOK?'online':'reconnecting…'}</span><span class="chip">PIN ${G.pin}</span>`}
- <button class="ib" data-act="full" title="Full screen (F)">${ico('full')}</button><button class="ib" data-act="tolib" title="Library">${ico('home')}</button></div>`}
+ <button class="chip tvbtn" data-act="tview" title="Opens a second window for your laptop: the projector screen plus the answers">Teacher view</button><button class="ib" data-act="full" title="Full screen (F)">${ico('full')}</button><button class="ib" data-act="tolib" title="Library">${ico('home')}</button></div>`}
 function stageWrap(inner,cls=''){return`<div class="stage ${cls}" style="--bg:${curBg()}">${deco}${inner}</div>`}
 function stageHTML(){const s=curStep();
  if(G.phase==='lobby')return G.sub==='intro'?introHTML():lobbyHTML();
@@ -717,10 +802,10 @@ function qHTML(){const c=curQ(),q=c.q,sub=G.sub;const ans=G.ans[c.qid]||{};const
  const showAns=sub==='reveal'&&(q.note||((q.type==='open'||q.type==='sketch'||q.type==='task'||q.type==='argue')&&q.model)||(q.type==='typed'));
  const ansBox=showAns?`<div class="ans">${q.type==='typed'?`${tx('correctAns')}: <b>${esc(q.answers[0]||'')}</b>`:['open','sketch','task','argue'].includes(q.type)?esc(q.model):''}${q.note?`<small>${esc(q.note)}</small>`:''}</div>`:'';
  const C=2*Math.PI*30;
- const bubbles=Object.keys(ans).map(pid=>`<i style="--c:${entColor(pid)};animation:none"></i>`).join('');
+ const aPct=Math.min(100,Math.round(100*Object.keys(ans).length/Math.max(1,expected())));
  const voting=G.vote&&G.vote.key===c.qid+'#v'&&G.vote.open;
  if(voting)return stageWrap(`${topBar(qLeft(c))}<div class="body"><p class="qt" style="font-size:clamp(24px,2.6vw,40px)">${tx(q.type==='argue'?'voteTitle2':'voteTitle')}</p>${mid}</div><div class="ctl"><span class="acount">${Object.keys(G.ans[G.vote.key]||{}).length}<small>/ ${expected()} ${tx('voted')}</small></span><span class="grow"></span><button class="nextb" data-act="next">${tx('endVote')} ▸</button></div>`);
- const ctl=sub==='open'?`<div class="ansbar">${t2&&t2.noAnswers||isBuzz(c)?'':`<span class="acount" id="acount">${n}<small>/ ${expected()} ${tx('answered')}</small></span><span class="bub" id="bub">${bubbles}</span>`}</div>
+ const ctl=sub==='open'?`<div class="ansbar">${t2&&t2.noAnswers||isBuzz(c)?'':`<span class="acount" id="acount">${n}<small>/ ${expected()} ${tx('answered')}</small></span><span class="aprog" id="aprog"><i style="width:${aPct}%"></i></span>`}</div>
   ${G.timer.total?`<div class="tbtns"><button class="ib" id="tpause" data-act="tpause" title="Pause (Space)">⏸</button><button data-act="tadd" title="+10 s (+)">+10 s</button></div><div class="ring" id="ring"><svg viewBox="0 0 72 72"><circle class="bgc" cx="36" cy="36" r="30"/><circle class="fg" id="rfg" cx="36" cy="36" r="30" stroke-dasharray="${C}" stroke-dashoffset="0"/></svg><span id="tnum"></span></div>`:''}<button class="nextb" data-act="next">Close ▸</button>`
   :`${q.type==='open'||q.type==='typed'||q.type==='list'||q.type==='relay'?`<span class="small grow" style="color:#fffd">Click an answer to change it: ✓ → ✗ → ½.${q.type==='open'?` <button data-act="accall" style="min-height:32px;padding:4px 14px;font-size:14px;margin-left:6px">Accept all</button>`:''}</span>`:q.type==='sketch'||q.type==='argue'?`<span class="small grow" style="color:#fffd">Click ${q.type==='argue'?'an answer':'a sketch'} to mark it as good.</span>${Object.keys(ans).length>1?`<button data-act="vote">♥ ${tx('classVote')}</button>`:''}`:q.type==='task'?`<span class="small grow" style="color:#fffd">Score each ${G.mode==='solo'?'player':'team'}: ✗ / ½ / ✓</span>`:'<span class="grow"></span>'}<button class="nextb" data-act="next">${t2&&t2.noPoints?tx('nextQ'):'Scores'} ▸</button>`;
  const consBar=isConsensus(q,c.r)&&sub==='open'?`<div class="cons">${G.teams.filter(t=>membersOf(c.qid,t.id).length).map(t=>{const ids=membersOf(c.qid,t.id);const vs=ids.map(id=>ans[id]?.a).filter(v=>v!=null);const agree=vs.length===ids.length&&new Set(vs).size===1;return`<span class="chip${agree?' w':''}">${avatar(t,24)} ${esc(t.name)} ${agree?'✓ '+tx('agreed'):vs.length+'/'+ids.length}</span>`}).join('')}</div>`:'';
@@ -778,7 +863,7 @@ function countUp(el,a,b){if(a===b){el.textContent=b;return}const t0=performance.
 function softRender(pid){if(view!=='game')return;
  if(G.sub==='open'&&curQ()&&(isConsensus(curQ().q,curQ().r)||curQ().q.type==='list')){clearTimeout(softRender.t);softRender.t=setTimeout(render,200);return}
  if(G.sub==='open'){const el=$('#acount');if(el){const c=curQ();el.innerHTML=`${Object.keys(G.ans[c.qid]||{}).length}<small>/ ${expected()} ${tx('answered')}</small>`;el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump');
-   if(pid){const b=$('#bub');if(b&&!b.querySelector(`[data-p="${pid}"]`))b.insertAdjacentHTML('beforeend',`<i data-p="${pid}" style="--c:${entColor(pid)}"></i>`)}return}}
+   const pb=$('#aprog i');if(pb)pb.style.width=Math.min(100,Math.round(100*Object.keys(G.ans[c.qid]||{}).length/Math.max(1,expected())))+'%';return}}
  if(G.phase==='lobby'&&!modal)render()}
 
 /* =================== SETTINGS / MODALS =================== */
@@ -797,7 +882,7 @@ function staffModal(retry){modal=`<div class="mbg"><div class="mod"><h3>Staff co
 const GUIDE_DE=`<h4>1 · Ausprobieren</h4><p>Bei jedem Quiz auf <b>Demo</b> klicken: simulierte Schüler*innen spielen mit, rechts erscheint eine Handy-Vorschau, in der du selbst mitspielen kannst. Nichts wird ins Internet geschickt.</p>
 <h4>2 · Quiz erstellen</h4><ul><li><b>+ New quiz</b>: Runden und Fragen im Editor anlegen (Multiple Choice, Lückentext, Fehlersuche, Zuordnen, Skizze, Vokabel-Rennen …).</li><li><b>Quizlet-Set</b>: im Editor „Quizlet-Set importieren …“ – Export aus Quizlet einfügen, fertig.</li><li><b>Mit KI</b>: unter <b>Importieren</b> auf „KI-Anleitung kopieren“ klicken, in Copilot, ChatGPT o. Ä. einfügen, Thema dazuschreiben und die Antwort unter Import einfügen.</li><li><b>Dateien</b>: Quiz-Dateien (.json) einfach ins Browserfenster ziehen – auch mehrere auf einmal.</li></ul>
 <h4>3 · Quiz-Ordner im Kollegium (IServ)</h4><p>Jedes Quiz lässt sich über <b>Exportieren</b> als Datei speichern. Legt in IServ einen gemeinsamen Ordner an (z. B. „Quiz Live – Englisch“) und ladet die Dateien dort hoch. Wer ein Quiz nutzen möchte, lädt es aus IServ herunter und zieht es hier ins Fenster.<br><span class="small">Tipp: Mit Chrome/Edge kannst du unter „Quizze in einem Ordner auf diesem Laptop speichern …“ z. B. deinen Quiz-Live-Ordner wählen – darin entsteht ein Ordner „Quiz Library“, in dem alle Quizze als Dateien landen. Neue Dateien darin erscheinen automatisch.</span></p>
-<h4>4 · Spielen</h4><ol><li>Laptop an den Beamer, auf <b>▶ Play</b> klicken.</li><li>Spielform wählen: einzeln, Teams mit eigenen Handys oder ein Gerät pro Team.</li><li><b>Lobby öffnen</b>: Die Schüler*innen scannen den QR-Code oder öffnen die Adresse und geben den PIN ein – keine App, kein Konto.</li><li>Mit <b>Weiter ▸</b> (oder Pfeiltaste →) durch das Spiel führen; die Leertaste pausiert den Timer.</li></ol>
+<h4>4 · Spielen</h4><ol><li>Laptop an den Beamer, auf <b>▶ Play</b> klicken.</li><li><b>Lehreransicht:</b> Erweiterst du den Bildschirm, klicke im Spiel oben auf „Lehreransicht“. Ein zweites Fenster bleibt auf deinem Laptop: das Beamerbild zum Anklicken plus die Lösung, deine Notiz und wer noch nicht geantwortet hat. Das Spielfenster ziehst du auf den Beamer und drückst dort F.</li><li>Spielform wählen: einzeln, Teams mit eigenen Handys oder ein Gerät pro Team.</li><li><b>Lobby öffnen</b>: Die Schüler*innen scannen den QR-Code oder öffnen die Adresse und geben den PIN ein – keine App, kein Konto.</li><li>Mit <b>Weiter ▸</b> (oder Pfeiltaste →) durch das Spiel führen; die Leertaste pausiert den Timer.</li></ol>
 <h4>5 · Ergebnisse</h4><p>Jedes Spiel wird automatisch gespeichert (<b>Ergebnisse</b>). Die Tabelle öffnet sich in Excel: Name, % richtig (ohne Tempo-Bonus), auf Wunsch eine Notenspalte, % pro Frage.</p>
 <h4>6 · Datenschutz</h4><p>Quizze und Ergebnisse bleiben in deinem Browser. Während eines Spiels laufen nur die eingegebenen Namen und Antworten über den Spielserver; der Raum wird nach dem Spiel gelöscht. Lass die Schüler*innen nur Vornamen oder Spitznamen eingeben – bei Wertung: Vorname + Initial.</p>`;
 const GUIDE_EN=`<h4>1 · Try it</h4><p>Click <b>Demo</b> on any quiz: simulated students play along, and a phone preview on the right lets you join yourself. Nothing is sent to the internet.</p>
@@ -814,6 +899,7 @@ async function importFiles(files){let n=0,bad=[];for(const f of files){try{const
 const WAKE={l:null,async sync(){try{const want=view==='game'&&!document.hidden&&'wakeLock' in navigator;if(want&&!this.l){this.l=await navigator.wakeLock.request('screen');this.l.addEventListener('release',()=>{this.l=null})}else if(!want&&this.l){const l=this.l;this.l=null;await l.release()}}catch(e){}}};
 document.addEventListener('visibilitychange',()=>WAKE.sync());setInterval(()=>WAKE.sync(),5000);
 const evEl=e=>{const t=e.target;return t&&(t.nodeType===1?t:t.parentElement)};
+document.addEventListener('fullscreenchange',()=>{if(view!=='game')render()});
 let dragCard=null;
 document.addEventListener('dragstart',e=>{const c=evEl(e)?.closest('[data-qdrag]');if(!c||view!=='lib')return;dragCard=+c.dataset.qdrag;window.getSelection()?.removeAllRanges();e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain','quiz')}catch(x){}c.classList.add('dragging')});
 document.addEventListener('dragover',e=>{if(dragCard==null)return;const t=evEl(e)?.closest('[data-fdrop]');app.querySelectorAll('.fdropin').forEach(x=>x!==t&&x.classList.remove('fdropin'));if(!t)return;e.preventDefault();e.stopImmediatePropagation();t.classList.add('fdropin')},true);
@@ -835,6 +921,7 @@ function ask(msg,fn,yes='Yes'){modal=`<div class="mbg"><div class="mod" role="al
 const A={
  newquiz(){openEditor(normQuiz({title:UI==='de'?'Neues Quiz':'New quiz',lang:UI,folder:LV.q?'':LV.f,rounds:[{name:'',style:'classic',timer:20,qs:[newQ('choice',UI)]}]}))},
  setui(d){setUI(d.l)},
+ tview(){TV.open()},
  lfold(d){LV.f=d.f||'';LV.q='';lsSet('ql-libf',LV.f);render()},
  lnewf(){const base=LV.q?'':LV.f;folderModal(base?`New folder in ${base.replace(/\//g,' › ')}`:'New folder','',async n=>{const p=cleanFolder(base?base+'/'+n:n);if(!p)return;await LIB.mkFolder(p);LV.f=p;LV.q='';lsSet('ql-libf',p);await loadLib()})},
  lrenf(){const f=LV.f,nm=f.split('/').pop(),par=f.split('/').slice(0,-1).join('/');folderModal('Rename folder',nm,async n=>{const to=cleanFolder(par?par+'/'+n:n);if(!to||to===f)return;await LIB.renameFolder(f,to);LV.f=to;lsSet('ql-libf',to);await loadLib()},'Rename')},
@@ -1033,7 +1120,7 @@ window.addEventListener('beforeunload',e=>{if(view==='edit'&&ed?.dirty){e.preven
 /*DEMO*/
 /* boot */
 window.addEventListener('focus',async()=>{if(view==='lib'&&!modal&&LIB.mode==='dir'){await loadLib();render()}});
-(async()=>{await LIB.init();if(!lsGet('ql-seen',0)&&/^https?:$/.test(location.protocol)&&!/claudeusercontent|claude\.ai/.test(location.host))setTimeout(()=>{if(!modal)guideModal()},600);await loadCustomSounds();try{G=await IDB.get('game')||null}catch(e){G=null}if(G&&G.demo){G=null;IDB.del('game')}if(G){if(!G.steps)G.steps=steps();SL=G.quiz.lang;if(G.timer)G.timer.run=false}await loadLib();render();if(G)connect()})();
+(async()=>{if(location.hash==='#teacher'){teacherClient();return}TV.init();await LIB.init();if(!lsGet('ql-seen',0)&&/^https?:$/.test(location.protocol)&&!/claudeusercontent|claude\.ai/.test(location.host))setTimeout(()=>{if(!modal)guideModal()},600);await loadCustomSounds();try{G=await IDB.get('game')||null}catch(e){G=null}if(G&&G.demo){G=null;IDB.del('game')}if(G){if(!G.steps)G.steps=steps();SL=G.quiz.lang;if(G.timer)G.timer.run=false}await loadLib();render();if(G)connect()})();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.__QL={get G(){return G},LIB,loadLib,get quizzes(){return quizzes},get AUD(){return AUD},A,result,totals,getBuf,grade:(q,a)=>grade(q,a),resultsCSV,gradeTable};
 })();
