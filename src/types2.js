@@ -9,6 +9,8 @@ function slotOf(qid,pid){if(G.mode==='teams'){const m=membersOf(qid,teamOf(pid))
  if(G.mode==='device')return{i:0,n:1,all:true};const ids=Object.keys(G.players);return{i:Math.max(0,ids.indexOf(pid)),n:ids.length||1}}
 let pushT=null;function pushSoon(){clearTimeout(pushT);pushT=setTimeout(pushView,250)}
 function shrink2(file,max,q,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(im,0,0,cv.width,cv.height);cb(cv.toDataURL('image/jpeg',q),cv.width,cv.height)};im.src=r.result};r.readAsDataURL(file)}
+/* a picture is either embedded (data:image/…) or a web link (https://…, e.g. Wikimedia Commons) */
+const okImg=u=>typeof u==='string'&&(u.startsWith('data:image/')||/^https:\/\/[^\s"'<>()]+$/.test(u));
 const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
 const accKey=(i,txt)=>i+':'+norm(txt);
 
@@ -31,7 +33,7 @@ const T2={
  /* ---------- tap the image ---------- */
  hotspot:{label:'Tap the image',group:'q',
   new:q=>{q.target={x:.5,y:.5,r:.08}},
-  norm:(q,c)=>{const t=c.target||{};q.target={x:clamp01(+t.x||.5),y:clamp01(+t.y||.5),r:Math.min(.5,Math.max(.01,+t.r||.08))};if(typeof c.phoneImg==='string'&&c.phoneImg.startsWith('data:image/'))q.phoneImg=c.phoneImg;q.ar=+c.ar||.75},
+  norm:(q,c)=>{const t=c.target||{};q.target={x:clamp01(+t.x||.5),y:clamp01(+t.y||.5),r:Math.min(.5,Math.max(.01,+t.r||.08))};if(okImg(c.phoneImg))q.phoneImg=c.phoneImg;q.ar=+c.ar||.75},
   warn:q=>!q.image?'Add a picture — students tap on it.':'',
   edit:(q,p)=>q.image?`<div><span class="lbl">Click the picture where the correct spot is</span><div class="hsed" data-act="hspick" data-q="${p}"><img src="${esc(q.image)}" alt=""><i style="left:${q.target.x*100}%;top:${q.target.y*100}%;width:${q.target.r*200}%;"></i></div>
    <label class="row" style="gap:8px;margin-top:6px"><span class="small">Size of the correct area</span><input type="range" min="0.02" max="0.3" step="0.01" data-f="${p}.target.r" value="${q.target.r}" style="flex:1;min-height:0;padding:0;border:0;box-shadow:none"></label><p class="small" style="margin:0">Full points inside the circle, some points close to it. Phones get a smaller copy of the picture.</p></div>`
@@ -219,7 +221,45 @@ const T2={
    for(const t of G.teams){const f=acc['e:'+t.id];if(f==null)continue;const pts=Math.round(base*mult*f/10)*10;tp[t.id]={pts};for(const pid of Object.keys(G.players))if(teamOf(pid)===t.id)pp[pid]={f,pts}}},
   stage:(c,sub)=>{if(sub==='open')return`<p class="hint">${c.q.roles.length?tx('rolesOn'):''}</p>`;const acc=G.acc[c.qid]||{};
    const ents=G.mode==='solo'?Object.entries(G.players).map(([pid,p])=>({id:pid,name:p.name})):G.teams.filter(t=>Object.values(G.players).some(p=>p.team===t.id)).map(t=>({id:t.id,name:t.name,t}));
-   return`<div class="tgrade">${ents.map(e=>`<div class="tg">${e.t?avatar(e.t,34):''}<b>${esc(e.name)}</b><span class="tb3">${[[0,'✗'],[.5,'½'],[1,'✓']].map(([f,l])=>`<button class="${acc['e:'+e.id]===f?'on':''}" data-act="tgrade" data-e="${e.id}" data-f="${f}">${l}</button>`).join('')}</span></div>`).join('')}</div>`}}
+   return`<div class="tgrade">${ents.map(e=>`<div class="tg">${e.t?avatar(e.t,34):''}<b>${esc(e.name)}</b><span class="tb3">${[[0,'✗'],[.5,'½'],[1,'✓']].map(([f,l])=>`<button class="${acc['e:'+e.id]===f?'on':''}" data-act="tgrade" data-e="${e.id}" data-f="${f}">${l}</button>`).join('')}</span></div>`).join('')}</div>`}},
+ /* ---------- higher or lower ---------- */
+ hilo:{label:'Higher or lower',group:'q',
+  new:(q,lang)=>{const de=lang==='de';q.q=de?'Ist das zweite Werk älter oder jünger?':'Was the second one painted earlier or later?';q.a={name:de?'Mona Lisa':'Mona Lisa',value:1503};q.b={name:de?'Die Sternennacht':'The Starry Night',value:1889};q.unit='';q.up=de?'Später':'Later';q.down=de?'Früher':'Earlier'},
+  norm:(q,c)=>{const card=x=>({name:String(x?.name??''),value:Number.isFinite(+x?.value)?+x.value:0,...(okImg(x?.img)?{img:x.img}:{}),...(x?.show!=null?{show:String(x.show)}:{})});q.a=card(c.a);q.b=card(c.b);q.unit=String(c.unit??'');q.up=String(c.up||'Higher');q.down=String(c.down||'Lower')},
+  warn:q=>!q.a.name.trim()||!q.b.name.trim()?'Name both items.':q.a.value===q.b.value?'The two values must differ.':'',
+  edit:(q,p)=>`<div><span class="lbl">Shown with its value</span><div class="row" style="gap:6px;flex-wrap:nowrap"><input data-f="${p}.a.name" value="${esc(q.a.name)}" placeholder="First item"><input type="number" step="any" data-f="${p}.a.value" value="${q.a.value}" style="max-width:120px" aria-label="Value"></div>
+   <span class="lbl">Students guess: higher or lower than the first?</span><div class="row" style="gap:6px;flex-wrap:nowrap"><input data-f="${p}.b.name" value="${esc(q.b.name)}" placeholder="Second item"><input type="number" step="any" data-f="${p}.b.value" value="${q.b.value}" style="max-width:120px" aria-label="Value"></div>
+   <div class="row" style="gap:6px;flex-wrap:nowrap;margin-top:6px"><label style="flex:1"><span class="lbl">Button for “higher”</span><input data-f="${p}.up" value="${esc(q.up)}"></label><label style="flex:1"><span class="lbl">Button for “lower”</span><input data-f="${p}.down" value="${esc(q.down)}"></label><label style="max-width:120px"><span class="lbl">Unit (optional)</span><input data-f="${p}.unit" value="${esc(q.unit)}"></label></div>
+   <div class="row" style="gap:6px;flex-wrap:nowrap"><label style="flex:1"><span class="lbl">Picture link, first (optional)</span><input data-f="${p}.a.img" value="${esc(q.a.img||'')}" placeholder="https://…"></label><label style="flex:1"><span class="lbl">Picture link, second (optional)</span><input data-f="${p}.b.img" value="${esc(q.b.img||'')}" placeholder="https://…"></label></div>
+   <p class="small" style="margin:0">For years use e.g. “Later / Earlier”, for prices “More / Less”. A year before Christ is a negative number.</p></div>`,
+  right:q=>q.b.value>q.a.value?'up':'down',
+  fmt:(q,x)=>x.show||(x.value<0?`${-x.value} ${SL==='de'?'v. Chr.':'BC'}`:String(x.value)),
+  view:(c,v)=>{v.up=c.q.up;v.down=c.q.down;v.an=c.q.a.name;v.bn=c.q.b.name},
+  grade:(q,a)=>({f:a===T2.hilo.right(q)?1:0}),
+  stage:(c,sub,ans)=>{const q=c.q,H=T2.hilo,ok=H.right(q);const n={up:0,down:0};Object.values(ans).forEach(x=>{if(n[x.a]!=null)n[x.a]++});
+   const card=(x,show,cls)=>`<div class="hlc ${cls}">${x.img?`<img src="${esc(x.img)}" alt="">`:''}<b>${esc(x.name)}</b><span class="hlv">${show?esc(H.fmt(q,x))+(q.unit?' '+esc(q.unit):''):'?'}</span></div>`;
+   return`<div class="hl">${card(q.a,true,'')}<div class="hlvs">vs</div>${card(q.b,sub!=='open',sub!=='open'?'rev':'')}</div>
+   ${sub==='open'?`<p class="hint">${tx('hiloOn')}</p>`:`<div class="hlb"><span class="${ok==='up'?'ok':''}">▲ ${esc(q.up)} · ${n.up}</span><span class="${ok==='down'?'ok':''}">▼ ${esc(q.down)} · ${n.down}</span></div>`}`},
+  bot:(q,v,b,c,good)=>good?T2.hilo.right(q):(T2.hilo.right(q)==='up'?'down':'up')},
+
+ /* ---------- timeline: place one event among fixed ones ---------- */
+ timeline:{label:'Timeline',group:'q',
+  new:(q,lang)=>{const de=lang==='de';q.q=de?'Wohin gehört es auf dem Zeitstrahl?':'Where does it belong on the timeline?';q.events=[{y:1503,t:'Mona Lisa'},{y:1665,t:de?'Das Mädchen mit dem Perlenohrring':'Girl with a Pearl Earring'},{y:1889,t:de?'Die Sternennacht':'The Starry Night'}];q.item={y:1814,t:de?'Goya: Der 3. Mai 1808':'Goya: The Third of May 1808'}},
+  norm:(q,c)=>{const ev=x=>({y:Math.round(+(x?.y??x?.year)||0),t:String(x?.t??x?.text??x?.label??''),...(x?.show!=null?{show:String(x.show)}:{})});
+   let E=c.events;if(typeof E==='string')E=lines(E).map(l=>{const m=l.match(/^\s*(-?\d{1,4})\s*[|:–-]?\s*(.*)$/);return m?{y:+m[1],t:m[2]}:{y:0,t:l}});
+   q.events=(Array.isArray(E)?E:[]).map(ev).slice(0,7).sort((a,b)=>a.y-b.y);while(q.events.length<2)q.events.push({y:0,t:''});q.item=ev(c.item);if(okImg(c.item?.img))q.item.img=c.item.img},
+  warn:q=>q.events.filter(e=>e.t.trim()).length<2?'Add at least two fixed events.':!q.item.t.trim()?'Name the event students have to place.':q.events.some(e=>e.y===q.item.y)?'The event to place must not share a year with a fixed event.':'',
+  edit:(q,p)=>`<div><label><span class="lbl">Fixed events on the timeline — one per line: year | event (2–7; a year before Christ is negative, e.g. -500)</span><textarea rows="4" data-tl="${p}">${esc(q.events.map(e=>`${e.y} | ${e.t}`).join('\n'))}</textarea></label>
+   <span class="lbl">Event students have to place</span><div class="row" style="gap:6px;flex-wrap:nowrap"><input data-f="${p}.item.t" value="${esc(q.item.t)}" placeholder="Event"><input type="number" data-f="${p}.item.y" value="${q.item.y}" style="max-width:110px" aria-label="Year"></div>
+   <p class="small" style="margin:0">Phones show the fixed events in order; students tap the gap where the new one belongs. Full points for the right gap, some points one gap off.</p></div>`,
+  slot:q=>q.events.filter(e=>e.y<q.item.y).length,
+  yr:y=>y<0?`${-y} ${SL==='de'?'v. Chr.':'BC'}`:String(y),
+  view:(c,v)=>{v.ev=c.q.events.map(e=>({y:e.show||T2.timeline.yr(e.y),t:e.t}));v.it=c.q.item.t},
+  grade:(q,a)=>{const k=+a;if(!Number.isInteger(k))return{f:0};const d=Math.abs(k-T2.timeline.slot(q));return{f:d===0?1:d===1?.4:0}},
+  stage:(c,sub,ans)=>{const q=c.q,TL=T2.timeline,ok=TL.slot(q);const n=q.events.map(()=>0).concat(0);Object.values(ans).forEach(x=>{if(n[+x.a]!=null)n[+x.a]++});
+   const gap=i=>`<div class="tlg${sub!=='open'&&i===ok?' ok':''}">${sub!=='open'?(i===ok?`<div class="tlit in"><b>${esc(TL.yr(q.item.y))}</b>${esc(q.item.t)}</div>`:''):''}${sub!=='open'&&n[i]?`<em>${n[i]}</em>`:''}</div>`;
+   return`${sub==='open'?`<div class="tlit top">${q.item.img?`<img src="${esc(q.item.img)}" alt="">`:''}<span>${esc(q.item.t)}</span></div>`:''}<div class="tl">${gap(0)}${q.events.map((e,i)=>`<div class="tle" style="--d:${(.1+i*.08).toFixed(2)}s"><b>${esc(e.show||TL.yr(e.y))}</b><span>${esc(e.t)}</span></div>${gap(i+1)}`).join('')}</div>${sub==='open'?`<p class="hint">${tx('tlOn')}</p>`:''}`},
+  bot:(q,v,b,c,good)=>{const k=T2.timeline.slot(q);return good?k:Math.max(0,Math.min(q.events.length,k+(Math.random()<.5?-1:1)))}}
 };
 const clamp01=v=>Math.max(0,Math.min(1,v));
 function parseGap(t){const segs=[];let last=0;const re=/\[([^\]]+)\]|\{([^}]+)\}/g;let m;t=String(t||'');while((m=re.exec(t))){if(m.index>last)segs.push(t.slice(last,m.index));if(m[1])segs.push({k:'t',ans:m[1].split('/').map(x=>x.trim()).filter(Boolean)});else segs.push({k:'d',opts:m[2].split('|').map(x=>x.trim()).filter(Boolean)});last=re.lastIndex}if(last<t.length)segs.push(t.slice(last));return segs.filter(x=>typeof x==='string'||(x.k==='t'?x.ans.length:x.opts.length>1))}
