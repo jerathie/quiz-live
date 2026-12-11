@@ -177,15 +177,17 @@ const T2={
   entries:(qid,pids)=>{const seen={};for(const pid of pids){const x=(G.ans[qid]||{})[pid];if(!x||!Array.isArray(x.a))continue;for(const w of x.a){const k=norm(w);if(k&&!seen[k])seen[k]={t:String(w).trim(),by:pid}}}return Object.entries(seen).map(([k,v])=>({k,...v}))},
   ok:(q,k,t,acc)=>{if(acc&&('l:'+k) in acc)return acc['l:'+k];if(!q.answers.length)return true;return typedAuto({answers:q.answers,strict:false},t).f>=1},
   groupOf:(qid,pid)=>G.mode==='solo'?[pid]:G.mode==='device'?[pid]:membersOf(qid,teamOf(pid)),
-  per:(c,pid)=>({tlist:T2.list.entries(c.qid,T2.list.groupOf(c.qid,pid)).map(e=>e.t)}),
+  per:(c,pid)=>({tlist:T2.list.entries(c.qid,T2.list.groupOf(c.qid,pid)).map(e=>e.t),ttarget:c.q.target}),
+  // each accepted entry is worth base/target; entries beyond the target still count, at half value (up to twice the target)
+  pts:(q,n,b)=>{const per=b/q.target;const extra=Math.min(Math.max(0,n-q.target),q.target);return Math.round((Math.min(n,q.target)*per+extra*per/2)/10)*10},
   score:(c,base,mult,acc,pp,tp)=>{const q=c.q;const ents=G.mode==='teams'?G.teams.map(t=>({tid:t.id,pids:membersOf(c.qid,t.id)})).filter(e=>e.pids.length):Object.keys(G.ans[c.qid]||{}).map(pid=>({tid:teamOf(pid),pids:[pid]}));
-   for(const e of ents){const list=T2.list.entries(c.qid,e.pids);const good=list.filter(x=>T2.list.ok(q,x.k,x.t,acc));const f=Math.min(1,good.length/q.target);const pts=Math.round(base*mult*f/10)*10;
-    for(const pid of e.pids){const mine=good.filter(x=>x.by===pid).length;pp[pid]={f,pts:G.mode==='teams'?Math.round(base*mult*Math.min(1,mine/q.target)/10)*10:pts}}
+   for(const e of ents){const list=T2.list.entries(c.qid,e.pids);const good=list.filter(x=>T2.list.ok(q,x.k,x.t,acc));const f=Math.min(1,good.length/q.target);const pts=T2.list.pts(q,good.length,base*mult);
+    for(const pid of e.pids){const mine=good.filter(x=>x.by===pid).length;pp[pid]={f,pts:G.mode==='teams'?T2.list.pts(q,mine,base*mult):pts}}
     if(G.mode!=='solo'&&e.tid!=null)tp[e.tid]={pts,n:good.length}}},
   stage:(c,sub,ans)=>{const q=c.q,acc=G.acc[c.qid]||{};
    const groups=G.mode==='teams'?G.teams.filter(t=>membersOf(c.qid,t.id).length).map(t=>({name:t.name,t,pids:membersOf(c.qid,t.id)})):Object.keys(G.players).filter(pid=>ans[pid]).map(pid=>({name:G.players[pid].name,t:G.teams.find(x=>x.id===teamOf(pid)),pids:[pid]}));
-   if(sub==='open')return`<div class="lcols">${groups.map(g=>{const n=T2.list.entries(c.qid,g.pids).length;return`<div class="lcol">${g.t?avatar(g.t,34):''}<b>${esc(g.name)}</b><span class="lc">${n}</span></div>`}).join('')}</div><p class="hint">${tx('listOn').replace('{n}',q.target)}</p>`;
-   return`<div class="lcols rev">${groups.map(g=>{const L=T2.list.entries(c.qid,g.pids);const good=L.filter(x=>T2.list.ok(q,x.k,x.t,acc)).length;return`<div class="lcol">${g.t?avatar(g.t,34):''}<b>${esc(g.name)}</b><span class="lc">${good}/${q.target}</span><div class="wall" style="justify-content:flex-start">${L.map((x,i)=>`<button class="wa${T2.list.ok(q,x.k,x.t,acc)?' y':''}" style="--d:${(i*.03).toFixed(2)}s" data-act="lacc" data-k="${esc(x.k)}">${esc(x.t)}</button>`).join('')}</div></div>`}).join('')}</div>`},
+   if(sub==='open')return`<div class="lcols">${groups.map(g=>{const n=T2.list.entries(c.qid,g.pids).filter(x=>T2.list.ok(q,x.k,x.t,acc)).length;return`<div class="lcol">${g.t?avatar(g.t,34):''}<b>${esc(g.name)}</b><span class="lc">${n}</span></div>`}).join('')}</div><p class="hint">${tx('listOn').replace('{n}',q.target)}</p>`;
+   return`<div class="lcols rev">${groups.map(g=>{const L=T2.list.entries(c.qid,g.pids);const good=L.filter(x=>T2.list.ok(q,x.k,x.t,acc)).length;return`<div class="lcol">${g.t?avatar(g.t,34):''}<b>${esc(g.name)}</b><span class="lc">${good}/${q.target} · ${T2.list.pts(q,good,(q.points||1000)*(c.r.style==='double'?2:1))} ${tx('ptsShort')}</span><div class="wall" style="justify-content:flex-start">${L.map((x,i)=>`<button class="wa${T2.list.ok(q,x.k,x.t,acc)?' y':''}" style="--d:${(i*.03).toFixed(2)}s" data-act="lacc" data-k="${esc(x.k)}">${esc(x.t)}</button>`).join('')}</div></div>`}).join('')}</div>`},
   bot:(q)=>{const pool=q.answers.length?q.answers:['set a goal','reach a goal','achieve a goal','pursue a dream','burning ambition','realistic goal','long-term goal'];const n=2+Math.floor(Math.random()*3);const out=[];for(let i=0;i<n;i++)out.push(pool[Math.floor(Math.random()*pool.length)]);out.__multi=1;return out}},
 
  /* ---------- relay ---------- */
